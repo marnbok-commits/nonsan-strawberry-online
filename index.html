@@ -132,6 +132,8 @@
     <div class="top-right">
       <button class="up-btn" id="upBtn">⚡ <span id="upCost">50</span></button>
       <button class="up-btn base-btn" id="baseBtn">🏡+ <span id="baseCost">250</span></button>
+      <button class="icon-btn" id="bagBtn" style="background:linear-gradient(135deg, #f59e0b, #d97706);font-weight:800;">🎒가방(<span id="bagCount">0</span>)</button>
+      <button class="icon-btn" id="shopBtn" style="display:none;background:linear-gradient(135deg, #10b981, #047857);font-weight:800;">🏪 상점 열기</button>
       <button class="icon-btn" id="duelBtn" style="background:linear-gradient(135deg, #ef4444, #b91c1c);font-weight:800;">🌉 다리 결투</button>
       <button class="icon-btn" id="exitDuelBtn" style="display:none;background:linear-gradient(135deg, #334155, #0f172a);font-weight:800;">🚪 나가기</button>
       <button class="icon-btn" id="friendBtn">👥친구</button>
@@ -166,6 +168,21 @@
     <div class="err" id="errEl">공개 광장에선 모르는 사람과도 실시간으로 만나요!</div>
   </div>
 
+  <div class="modal hidden" id="bagModal">
+    <h2>🎒 내 가방 · 기지 보관함</h2>
+    <div id="bagContent" style="width:100%;max-width:420px;max-height:220px;overflow-y:auto;display:flex;flex-direction:column;gap:8px;"></div>
+    <button class="icon-btn" id="closeBagBtn" style="padding:8px 18px;font-size:14px;">닫기</button>
+  </div>
+
+  <div class="modal hidden" id="shopModal">
+    <h2>🏪 논산 딸기 상점 (가방 아이템 판매)</h2>
+    <div id="shopContent" style="width:100%;max-width:420px;max-height:210px;overflow-y:auto;display:flex;flex-direction:column;gap:8px;"></div>
+    <div style="display:flex;gap:8px;">
+      <button class="up-btn" id="sellAllBtn" style="padding:8px 14px;font-size:13px;">💰 전부 팔기</button>
+      <button class="icon-btn" id="closeShopBtn" style="padding:8px 18px;font-size:14px;">닫기</button>
+    </div>
+  </div>
+
   <div class="modal hidden" id="friendModal">
     <h2>👥 친구 · 서버 합류</h2>
     <div class="form-row">
@@ -196,6 +213,16 @@
   const flipBtn = document.getElementById('flipBtn');
   const duelBtn = document.getElementById('duelBtn');
   const exitDuelBtn = document.getElementById('exitDuelBtn');
+  const bagBtn = document.getElementById('bagBtn');
+  const bagCountEl = document.getElementById('bagCount');
+  const bagModal = document.getElementById('bagModal');
+  const bagContentEl = document.getElementById('bagContent');
+  const closeBagBtn = document.getElementById('closeBagBtn');
+  const shopBtn = document.getElementById('shopBtn');
+  const shopModal = document.getElementById('shopModal');
+  const shopContentEl = document.getElementById('shopContent');
+  const sellAllBtn = document.getElementById('sellAllBtn');
+  const closeShopBtn = document.getElementById('closeShopBtn');
   const friendBtn = document.getElementById('friendBtn');
   const friendModal = document.getElementById('friendModal');
   const friendInp = document.getElementById('friendInp');
@@ -267,7 +294,7 @@
   let roomCode = 'nonsan1', myNick = '아빠', client = null;
   let running = false, lastTs = 0, secAccum = 0, syncAccum = 0;
   let cam = { x: 0, y: 160 };
-  let player = { x: 200, y: 350, dir: 1, carrying: null, stun: 0, batCd: 0, swing: 0, pistolTime: 0, pistolCd: 0, walk: 0, money: 0, spdLv: 1, maxSlots: 6, base: [] };
+  let player = { x: 200, y: 350, dir: 1, carrying: null, stun: 0, batCd: 0, swing: 0, pistolTime: 0, pistolCd: 0, walk: 0, money: 0, spdLv: 1, maxSlots: 6, base: [], bag: [] };
   let others = {};
   let holdingSteal = false, stealProg = 0, nearTarget = null;
   let guards = [], spawns = [], floats = [], sparks = [], missiles = [], bullets = [], telegraphs = [];
@@ -457,6 +484,8 @@
     batBtn.classList.toggle('cd', player.batCd > 0);
     stealBtn.classList.toggle('off', !nearTarget || !!player.carrying || player.stun > 0);
     gunBtn.classList.toggle('off', player.pistolTime <= 0 || player.pistolCd > 0 || player.stun > 0);
+    bagCountEl.textContent = player.bag.length;
+    shopBtn.style.display = (!duel.active && Math.hypot(player.x - 120, player.y - 650) < 62) ? 'inline-block' : 'none';
     gunBtn.innerHTML = player.pistolTime > 0 ? (player.pistolCd > 0 ? `🔫<br>${Math.ceil(player.pistolCd)}s` : `🔫<br>${Math.ceil(player.pistolTime)}s`) : '🔫<br>권총';
     const now = Date.now();
     Object.keys(others).forEach((k) => { if (now - (others[k].ts || 0) > 6000) delete others[k]; });
@@ -935,6 +964,16 @@
     ctx.strokeText('🌀 다리 결투장', 350, 305);
     ctx.fillText('🌀 다리 결투장', 350, 305);
 
+    // 🏪 기지 딸기 상점
+    ctx.fillStyle = '#065f46'; ctx.strokeStyle = '#34d399'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.roundRect(62, 622, 116, 54, 12); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#ef4444';
+    for (let sx = 66; sx < 172; sx += 18) ctx.fillRect(sx, 622, 10, 10);
+    ctx.font = 'bold 13px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillStyle = '#fef08a'; ctx.fillText('🏪 딸기 상점', 120, 654);
+    ctx.font = 'bold 10px sans-serif'; ctx.fillStyle = '#a7f3d0';
+    ctx.fillText('가까이 오면 판매!', 120, 669);
+
     // 기지 2층(위 8칸) / 1층(아래 8칸)
     ctx.fillStyle = player.maxSlots > 8 ? 'rgba(217, 119, 6, 0.28)' : 'rgba(0, 0, 0, 0.14)';
     ctx.strokeStyle = player.maxSlots > 8 ? '#f59e0b' : 'rgba(255,255,255,0.25)';
@@ -1125,11 +1164,13 @@
     client.unsubscribe(`nonsan-sb/${roomCode}/pos/+`);
     client.unsubscribe(`nonsan-sb/${roomCode}/hit/${myId}`);
     client.unsubscribe(`nonsan-sb/${roomCode}/gun`);
+    client.unsubscribe(`nonsan-sb/${roomCode}/gift`);
     roomCode = targetRoom;
     others = {};
     client.subscribe(`nonsan-sb/${roomCode}/pos/+`);
     client.subscribe(`nonsan-sb/${roomCode}/hit/${myId}`);
           client.subscribe(`nonsan-sb/${roomCode}/gun`);
+      client.subscribe(`nonsan-sb/${roomCode}/gift`);
       client.subscribe(`nonsan-sb/${roomCode}/duel/+`);
     friendModal.classList.add('hidden');
     addFloat(player.x, player.y - 45, `🚀 ${roomCode === 'public-plaza' ? '공개 광장' : roomCode} 합류!`, '#4ade80');
@@ -1153,6 +1194,127 @@
     }
     addFloat(W * 0.5, H * 0.32, `🌉 💛노랑팀 vs 💚초록팀 결투 시작!`, '#fde047');
   }
+  function renderBag() {
+    bagContentEl.innerHTML = '';
+    const mkRow = (title, btnText, btnColor, fn) => {
+      const row = document.createElement('div');
+      row.style.cssText = 'display:flex;align-items:center;justify-content:space-between;background:rgba(255,255,255,0.1);padding:7px 10px;border-radius:10px;font-size:12px;gap:6px;';
+      const sp = document.createElement('span'); sp.textContent = title;
+      const b = document.createElement('button');
+      b.textContent = btnText;
+      b.style.cssText = `border:none;border-radius:8px;padding:5px 8px;background:${btnColor};color:#fff;font-weight:700;font-size:11px;cursor:pointer;`;
+      b.onclick = fn;
+      row.append(sp, b);
+      return row;
+    };
+    const h1 = document.createElement('div');
+    h1.style.cssText = 'font-size:12px;font-weight:800;color:#fde047;text-align:left;';
+    h1.textContent = `🏡 기지 (${player.base.length}/${player.maxSlots})`;
+    bagContentEl.appendChild(h1);
+    if (player.base.length === 0) {
+      const e = document.createElement('div'); e.style.cssText = 'font-size:11px;color:#cbd5e1;'; e.textContent = '기지가 비어 있어요.';
+      bagContentEl.appendChild(e);
+    } else {
+      player.base.forEach((it, idx) => {
+        bagContentEl.appendChild(mkRow(`${it.name} (+${fmt(it.inc)}/초)`, '🎒 가방으로', '#d97706', () => {
+          const moved = player.base.splice(idx, 1)[0];
+          player.bag.push(moved);
+          updateUI(); renderBag();
+        }));
+      });
+    }
+
+    const h2 = document.createElement('div');
+    h2.style.cssText = 'font-size:12px;font-weight:800;color:#93c5fd;text-align:left;margin-top:6px;';
+    h2.textContent = `🎒 내 가방 (${player.bag.length}개)`;
+    bagContentEl.appendChild(h2);
+    if (player.bag.length === 0) {
+      const e = document.createElement('div'); e.style.cssText = 'font-size:11px;color:#cbd5e1;'; e.textContent = '가방이 비어 있어요.';
+      bagContentEl.appendChild(e);
+    } else {
+      const targets = [...new Set([...Object.values(others).map((o) => o.nick).filter(Boolean), ...friends])].filter((n) => n !== myNick);
+      player.bag.forEach((it, idx) => {
+        const row = document.createElement('div');
+        row.style.cssText = 'display:flex;align-items:center;justify-content:space-between;background:rgba(255,255,255,0.1);padding:7px 10px;border-radius:10px;font-size:12px;gap:4px;flex-wrap:wrap;';
+        const sp = document.createElement('span'); sp.textContent = `${it.name} (+${fmt(it.inc)}/초)`;
+        const btns = document.createElement('div'); btns.style.cssText = 'display:flex;gap:4px;';
+        const toBase = document.createElement('button');
+        toBase.textContent = '🏡 기지로';
+        toBase.style.cssText = 'border:none;border-radius:8px;padding:5px 7px;background:#059669;color:#fff;font-weight:700;font-size:11px;cursor:pointer;';
+        toBase.onclick = () => {
+          if (player.base.length >= player.maxSlots) { addFloat(player.x, player.y - 45, '🏡 기지가 꽉 찼어요!', '#fde047'); return; }
+          player.base.push(player.bag.splice(idx, 1)[0]);
+          updateUI(); renderBag();
+        };
+        btns.appendChild(toBase);
+        if (targets.length > 0) {
+          targets.slice(0, 3).forEach((tn) => {
+            const gb = document.createElement('button');
+            gb.textContent = `🎁 ${tn}`;
+            gb.style.cssText = 'border:none;border-radius:8px;padding:5px 7px;background:#e11d48;color:#fff;font-weight:700;font-size:11px;cursor:pointer;';
+            gb.onclick = () => {
+              const giftItem = player.bag.splice(idx, 1)[0];
+              if (client && client.connected) {
+                client.publish(`nonsan-sb/${roomCode}/gift`, JSON.stringify({ to: tn, from: myNick, item: giftItem }));
+              }
+              addFloat(player.x, player.y - 50, `🎁 ${tn}님에게 [${giftItem.name}] 전달!`, '#fde047');
+              updateUI(); renderBag();
+            };
+            btns.appendChild(gb);
+          });
+        } else {
+          const noF = document.createElement('span');
+          noF.style.cssText = 'font-size:10px;color:#94a3b8;align-self:center;';
+          noF.textContent = '(친구/접속자 없음)';
+          btns.appendChild(noF);
+        }
+        row.append(sp, btns);
+        bagContentEl.appendChild(row);
+      });
+    }
+  }
+  bagBtn.onclick = () => { renderBag(); bagModal.classList.remove('hidden'); };
+  closeBagBtn.onclick = () => bagModal.classList.add('hidden');
+
+  function renderShop() {
+    shopContentEl.innerHTML = '';
+    if (player.bag.length === 0) {
+      const e = document.createElement('div');
+      e.style.cssText = 'font-size:12px;color:#cbd5e1;padding:12px;';
+      e.textContent = '가방에 팔 아이템이 없어요! 🎒가방에서 기지 아이템을 꺼내 오세요.';
+      shopContentEl.appendChild(e);
+      return;
+    }
+    player.bag.forEach((it, idx) => {
+      const price = Math.max(50, it.inc * 20);
+      const row = document.createElement('div');
+      row.style.cssText = 'display:flex;align-items:center;justify-content:space-between;background:rgba(255,255,255,0.1);padding:7px 10px;border-radius:10px;font-size:12px;';
+      const sp = document.createElement('span'); sp.textContent = `${it.name} · ${fmt(price)}원`;
+      const sb = document.createElement('button');
+      sb.textContent = '💰 팔기';
+      sb.style.cssText = 'border:none;border-radius:8px;padding:5px 10px;background:#f59e0b;color:#fff;font-weight:700;font-size:11px;cursor:pointer;';
+      sb.onclick = () => {
+        player.bag.splice(idx, 1);
+        player.money += price;
+        addFloat(player.x, player.y - 45, `💰 +${fmt(price)}원 판매 완료!`, '#fde047');
+        updateUI(); renderShop();
+      };
+      row.append(sp, sb);
+      shopContentEl.appendChild(row);
+    });
+  }
+  shopBtn.onclick = () => { renderShop(); shopModal.classList.remove('hidden'); };
+  closeShopBtn.onclick = () => shopModal.classList.add('hidden');
+  sellAllBtn.onclick = () => {
+    if (player.bag.length === 0) return;
+    let total = 0;
+    player.bag.forEach((it) => { total += Math.max(50, it.inc * 20); });
+    player.bag = [];
+    player.money += total;
+    addFloat(player.x, player.y - 45, `💰 전부 팔아서 +${fmt(total)}원!`, '#fde047');
+    updateUI(); renderShop();
+  };
+
   duelBtn.onclick = () => startDuel();
   exitDuelBtn.onclick = exitDuel;
 
@@ -1181,6 +1343,7 @@
       client.subscribe(`nonsan-sb/${roomCode}/pos/+`);
       client.subscribe(`nonsan-sb/${roomCode}/hit/${myId}`);
             client.subscribe(`nonsan-sb/${roomCode}/gun`);
+      client.subscribe(`nonsan-sb/${roomCode}/gift`);
       client.subscribe(`nonsan-sb/${roomCode}/duel/+`);
       friends.forEach((fn) => client.subscribe(`nonsan-sb/presence/${encodeURIComponent(fn)}`));
       startGame();
@@ -1199,7 +1362,13 @@
             pistolPickup.active = false; pistolPickup.respawn = 1800;
             addFloat(player.x, player.y - 60, `🔫 ${data.by}님이 권총 획득!`, '#93c5fd');
           }
-                } else if (topic.includes('/duel/req')) {
+                } else if (topic.includes('/gift')) {
+          if (data.to === myNick && data.item) {
+            player.bag.push(data.item);
+            addFloat(player.x, player.y - 55, `🎁 ${data.from}님이 [${data.item.name}] 선물!`, '#4ade80');
+            updateUI();
+          }
+        } else if (topic.includes('/duel/req')) {
           if (data.from !== myNick && !duel.active) {
             startDuel(data.from);
           }
