@@ -148,7 +148,7 @@
       <button class="char-opt" data-char="mint"><img src="hero.png" />민트 곰</button>
     </div>
     <button class="m-btn" id="joinBtn">온라인 방 입장!</button>
-    <div class="err" id="errEl">딸기우유 4단계 + 2구역마다 안전 쉼터 + 기지 15칸 확장!</div>
+    <div class="err" id="errEl">딸기우유 4단계 + 안전 쉼터 + 기지 1층/2층 16칸 확장!</div>
   </div>
 </div>
 
@@ -188,7 +188,7 @@
     const im = new Image(); im.src = src; imgs[k] = im;
   });
 
-  const WORLD_W = 4240, WORLD_H = 700, SAFE_X = 420, MAX_SLOTS = 15;
+  const WORLD_W = 4240, WORLD_H = 700, SAFE_X = 420, MAX_SLOTS = 16;
   const ZONES = [
     { name: '🏡 안전 기지',           x0: 0,    x1: 420,  bg1: '#70e060', bg2: '#62d452', safe: true, home: true },
     { name: '🍓 설향 밭',             x0: 420,  x1: 820,  bg1: '#54cf48', bg2: '#48c23c', berry: '설향', img: 'berry', inc: 15, weight: 0.05, hold: 0.35, guardSpd: 0 },
@@ -520,11 +520,41 @@
 
     const tile = 64;
     ZONES.forEach((z) => {
-      for (let x = z.x0; x < z.x1; x += tile) {
-        const w = Math.min(tile, z.x1 - x);
-        for (let y = 0; y < WORLD_H; y += tile) {
-          ctx.fillStyle = (Math.floor(x / tile) + Math.floor(y / tile)) % 2 === 0 ? z.bg1 : z.bg2;
-          ctx.fillRect(x, y, w + 0.5, tile + 0.5);
+      if (z.berry && !z.img.startsWith('milk_')) {
+        ctx.fillStyle = '#5c3a21';
+        ctx.fillRect(z.x0, 0, z.x1 - z.x0, WORLD_H);
+        for (let y = 44; y < WORLD_H - 28; y += 72) {
+          ctx.fillStyle = '#7c4d2b';
+          ctx.beginPath(); ctx.roundRect(z.x0 + 10, y, z.x1 - z.x0 - 20, 48, 12); ctx.fill();
+          ctx.fillStyle = '#4a2e19';
+          ctx.fillRect(z.x0 + 18, y + 48, z.x1 - z.x0 - 36, 6);
+          ctx.fillStyle = z.bg1;
+          for (let fx = z.x0 + 28; fx < z.x1 - 28; fx += 44) {
+            ctx.beginPath(); ctx.arc(fx, y + 24, 9, 0, Math.PI * 2); ctx.fill();
+          }
+        }
+      } else if (z.berry && z.img.startsWith('milk_')) {
+        ctx.fillStyle = '#fef3c7';
+        ctx.fillRect(z.x0, 0, z.x1 - z.x0, WORLD_H);
+        ctx.fillStyle = 'rgba(255,255,255,0.45)';
+        ctx.fillRect(z.x0 + 8, 22, z.x1 - z.x0 - 16, WORLD_H - 44);
+        for (let y = 66; y < WORLD_H - 32; y += 96) {
+          ctx.fillStyle = '#d97706';
+          ctx.fillRect(z.x0 + 12, y + 48, z.x1 - z.x0 - 24, 14);
+          ctx.fillStyle = '#92400e';
+          ctx.fillRect(z.x0 + 12, y + 62, z.x1 - z.x0 - 24, 5);
+          ctx.fillStyle = z.bg1;
+          ctx.globalAlpha = 0.25;
+          ctx.fillRect(z.x0 + 16, y, z.x1 - z.x0 - 32, 48);
+          ctx.globalAlpha = 1;
+        }
+      } else {
+        for (let x = z.x0; x < z.x1; x += tile) {
+          const w = Math.min(tile, z.x1 - x);
+          for (let y = 0; y < WORLD_H; y += tile) {
+            ctx.fillStyle = (Math.floor(x / tile) + Math.floor(y / tile)) % 2 === 0 ? z.bg1 : z.bg2;
+            ctx.fillRect(x, y, w + 0.5, tile + 0.5);
+          }
         }
       }
       if (z.safe && !z.home) {
@@ -533,8 +563,11 @@
         ctx.font = '40px sans-serif'; ctx.textAlign = 'center';
         ctx.globalAlpha = 0.28; ctx.fillText('🛡️', (z.x0 + z.x1) / 2, WORLD_H / 2 + 12); ctx.globalAlpha = 1;
       }
-      ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.font = 'bold 14px sans-serif'; ctx.textAlign = 'left';
-      ctx.fillText(z.inc ? `${z.name} (+${fmt(z.inc)}/초)` : z.name, z.x0 + 14, 32);
+      ctx.fillStyle = 'rgba(255,255,255,0.88)';
+      ctx.strokeStyle = 'rgba(0,0,0,0.65)'; ctx.lineWidth = 3;
+      ctx.font = 'bold 14px sans-serif'; ctx.textAlign = 'left';
+      const zLabel = z.inc ? `${z.name} (+${fmt(z.inc)}/초)` : z.name;
+      ctx.strokeText(zLabel, z.x0 + 14, 34); ctx.fillText(zLabel, z.x0 + 14, 34);
     });
 
     ctx.fillStyle = '#78350f';
@@ -542,11 +575,28 @@
     ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 8;
     ctx.beginPath(); ctx.moveTo(SAFE_X, 18); ctx.lineTo(SAFE_X, WORLD_H - 18); ctx.stroke();
 
+    // 기지 2층(위 8칸) / 1층(아래 8칸)
+    ctx.fillStyle = player.maxSlots > 8 ? 'rgba(217, 119, 6, 0.28)' : 'rgba(0, 0, 0, 0.14)';
+    ctx.strokeStyle = player.maxSlots > 8 ? '#f59e0b' : 'rgba(255,255,255,0.25)';
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.roundRect(22, 72, 376, 254, 12); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#fef3c7'; ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'left';
+    ctx.fillText(player.maxSlots > 8 ? '🏠 2층 (8칸)' : '🔒 2층 (9칸부터 해금)', 30, 88);
+
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
+    ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+    ctx.beginPath(); ctx.roundRect(22, 362, 376, 254, 12); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#fff';
+    ctx.fillText('🏡 1층 (8칸)', 30, 378);
+
     for (let i = 0; i < player.maxSlots; i++) {
-      const bx = 55 + (i % 5) * 76, by = 150 + Math.floor(i / 5) * 145;
-      ctx.fillStyle = 'rgba(255,255,255,0.40)';
-      ctx.beginPath(); ctx.ellipse(bx, by + 6, 24, 11, 0, 0, Math.PI * 2); ctx.fill();
-      if (player.base[i]) drawItem(player.base[i].img, bx, by, 44);
+      const is2F = i >= 8;
+      const idx = is2F ? (i - 8) : i;
+      const bx = 66 + (idx % 4) * 92;
+      const by = (is2F ? 120 : 410) + Math.floor(idx / 4) * 120;
+      ctx.fillStyle = 'rgba(255,255,255,0.45)';
+      ctx.beginPath(); ctx.ellipse(bx, by + 6, 22, 10, 0, 0, Math.PI * 2); ctx.fill();
+      if (player.base[i]) drawItem(player.base[i].img, bx, by, 42);
     }
 
     const drawables = [];
