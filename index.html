@@ -23,30 +23,31 @@
   canvas { width: 100%; height: 100%; display: block; touch-action: none; }
 
   .top-hud {
-    position: absolute; top: 10px; left: 14px; right: 14px;
-    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    position: absolute; top: 10px; left: 12px; right: 12px;
+    display: flex; align-items: center; justify-content: space-between; gap: 6px;
     pointer-events: none; z-index: 10;
   }
   .money-box {
     background: rgba(18, 22, 26, 0.82); border: 2px solid rgba(255,255,255,0.28);
-    border-radius: 14px; padding: 5px 12px; font-weight: 800; font-size: 16px; color: #4ade80;
-    display: flex; align-items: center; gap: 10px;
+    border-radius: 14px; padding: 5px 10px; font-weight: 800; font-size: 14px; color: #4ade80;
+    display: flex; align-items: center; gap: 8px;
   }
-  .sub-hud { font-size: 12px; color: #fde047; }
+  .sub-hud { font-size: 11px; color: #fde047; }
   .room-badge {
     background: rgba(18, 22, 26, 0.78); border: 1.5px solid rgba(255,255,255,0.3);
-    border-radius: 999px; padding: 4px 10px; font-size: 12px; font-weight: 700;
+    border-radius: 999px; padding: 4px 9px; font-size: 11px; font-weight: 700;
   }
-  .top-right { display: flex; gap: 6px; pointer-events: auto; }
+  .top-right { display: flex; gap: 5px; pointer-events: auto; }
   .up-btn {
-    border: 2px solid #fff; border-radius: 12px; padding: 6px 11px;
+    border: 2px solid #fff; border-radius: 11px; padding: 5px 9px;
     background: linear-gradient(135deg, #22c55e, #15803d);
-    color: #fff; font-weight: 800; font-size: 13px; cursor: pointer;
+    color: #fff; font-weight: 800; font-size: 12px; cursor: pointer; white-space: nowrap;
   }
+  .base-btn { background: linear-gradient(135deg, #f59e0b, #d97706); }
   .up-btn:disabled { opacity: 0.45; filter: grayscale(0.7); }
   .icon-btn {
-    border: 1.5px solid rgba(255,255,255,0.38); border-radius: 12px; padding: 6px 10px;
-    background: rgba(18, 22, 26, 0.78); color: #fff; font-size: 12px; font-weight: 700; cursor: pointer;
+    border: 1.5px solid rgba(255,255,255,0.38); border-radius: 11px; padding: 5px 9px;
+    background: rgba(18, 22, 26, 0.78); color: #fff; font-size: 11px; font-weight: 700; cursor: pointer;
   }
 
   .hud-btns {
@@ -118,11 +119,12 @@
   <div class="top-hud">
     <div class="money-box">
       <span id="moneyEl">💰 0원</span>
-      <span class="sub-hud" id="incEl">+0/초 · ⚡Lv.1</span>
+      <span class="sub-hud" id="incEl">+0/초 · ⚡Lv.1 · 🏡0/6</span>
     </div>
     <div class="room-badge" id="roomBadge">방: nonsan1 · 1명</div>
     <div class="top-right">
-      <button class="up-btn" id="upBtn">⚡ 속도 <span id="upCost">50원</span></button>
+      <button class="up-btn" id="upBtn">⚡ <span id="upCost">50</span></button>
+      <button class="up-btn base-btn" id="baseBtn">🏡+ <span id="baseCost">250</span></button>
       <button class="icon-btn" id="flipBtn">방향↩️</button>
     </div>
   </div>
@@ -146,7 +148,7 @@
       <button class="char-opt" data-char="mint"><img src="hero.png" />민트 곰</button>
     </div>
     <button class="m-btn" id="joinBtn">온라인 방 입장!</button>
-    <div class="err" id="errEl">방 코드만 같으면 각자 폰에서 실시간으로 만나요!</div>
+    <div class="err" id="errEl">딸기우유 4단계 + 2구역마다 안전 쉼터 + 기지 15칸 확장!</div>
   </div>
 </div>
 
@@ -160,6 +162,7 @@
   const roomBadge = document.getElementById('roomBadge');
   const upBtn = document.getElementById('upBtn');
   const upCostEl = document.getElementById('upCost');
+  const baseBtn = document.getElementById('baseBtn');
   const stealBtn = document.getElementById('stealBtn');
   const batBtn = document.getElementById('batBtn');
   const joyPad = document.getElementById('joyPad');
@@ -185,14 +188,23 @@
     const im = new Image(); im.src = src; imgs[k] = im;
   });
 
-  const WORLD_W = 2200, WORLD_H = 700, SAFE_X = 360;
+  const WORLD_W = 4240, WORLD_H = 700, SAFE_X = 420, MAX_SLOTS = 15;
   const ZONES = [
-    { name: '🏡 안전 기지',    x0: 0,    x1: 360,  bg1: '#70e060', bg2: '#62d452' },
-    { name: '🍓 설향 밭',      x0: 360,  x1: 820,  bg1: '#54cf48', bg2: '#48c23c', berry: '설향', img: 'berry', inc: 15, weight: 0.05, hold: 0.45, guardSpd: 0 },
-    { name: '✨ 비타베리 온실', x0: 820,  x1: 1280, bg1: '#38bdf8', bg2: '#2cb0ea', berry: '비타베리', img: 'berry', inc: 55, weight: 0.14, hold: 0.75, guardSpd: 145 },
-    { name: '👑 킹스베리 왕국', x0: 1280, x1: 1740, bg1: '#f472b6', bg2: '#e85ea5', berry: '킹스베리', img: 'berry', inc: 220, weight: 0.24, hold: 1.05, guardSpd: 185 },
-    { name: '💎 황금딸기 금고', x0: 1740, x1: 2200, bg1: '#facc15', bg2: '#eab308', berry: '황금딸기', img: 'gold', inc: 700, weight: 0.34, hold: 1.35, guardSpd: 225 }
+    { name: '🏡 안전 기지',           x0: 0,    x1: 420,  bg1: '#70e060', bg2: '#62d452', safe: true, home: true },
+    { name: '🍓 설향 밭',             x0: 420,  x1: 820,  bg1: '#54cf48', bg2: '#48c23c', berry: '설향', img: 'berry', inc: 15, weight: 0.05, hold: 0.45, guardSpd: 0 },
+    { name: '✨ 비타베리 온실',        x0: 820,  x1: 1220, bg1: '#38bdf8', bg2: '#2cb0ea', berry: '비타베리', img: 'berry', inc: 55, weight: 0.12, hold: 0.70, guardSpd: 145 },
+    { name: '🛡️ 안전 쉼터 1',         x0: 1220, x1: 1420, bg1: '#86efac', bg2: '#6ee7b7', safe: true },
+    { name: '👑 킹스베리 왕국',        x0: 1420, x1: 1820, bg1: '#f472b6', bg2: '#e85ea5', berry: '킹스베리', img: 'berry', inc: 220, weight: 0.19, hold: 0.95, guardSpd: 185 },
+    { name: '🌟 황금딸기 금고',        x0: 1820, x1: 2220, bg1: '#facc15', bg2: '#eab308', berry: '황금딸기', img: 'gold', inc: 700, weight: 0.25, hold: 1.15, guardSpd: 220 },
+    { name: '🛡️ 안전 쉼터 2',         x0: 2220, x1: 2420, bg1: '#86efac', bg2: '#6ee7b7', safe: true },
+    { name: '🥛 딸기우유 목장',        x0: 2420, x1: 2820, bg1: '#fda4af', bg2: '#fb7185', berry: '딸기우유', img: 'milk_pink', inc: 2200, weight: 0.30, hold: 1.30, guardSpd: 250 },
+    { name: '💚 에메랄드 딸기우유',     x0: 2820, x1: 3220, bg1: '#34d399', bg2: '#10b981', berry: '에메랄드 딸기우유', img: 'milk_emerald', inc: 6500, weight: 0.35, hold: 1.45, guardSpd: 280 },
+    { name: '🛡️ 안전 쉼터 3',         x0: 3220, x1: 3420, bg1: '#86efac', bg2: '#6ee7b7', safe: true },
+    { name: '🏆 금 딸기우유',          x0: 3420, x1: 3820, bg1: '#fbbf24', bg2: '#f59e0b', berry: '금 딸기우유', img: 'milk_gold', inc: 18000, weight: 0.40, hold: 1.60, guardSpd: 310 },
+    { name: '💎 다이아몬드 딸기우유',   x0: 3820, x1: 4240, bg1: '#67e8f9', bg2: '#22d3ee', berry: '다이아몬드 딸기우유', img: 'milk_diamond', inc: 50000, weight: 0.45, hold: 1.80, guardSpd: 340 }
   ];
+
+  function isSafeZone(x) { return ZONES.some((z) => z.safe && x >= z.x0 && x <= z.x1); }
 
   let W = 720, H = 380, isPortrait = false, rotMode = 'ccw';
   function resize() {
@@ -212,13 +224,14 @@
   let roomCode = 'nonsan1', myNick = '아빠', client = null;
   let running = false, lastTs = 0, secAccum = 0, syncAccum = 0;
   let cam = { x: 0, y: 160 };
-  let player = { x: 180, y: 350, dir: 1, carrying: null, stun: 0, batCd: 0, swing: 0, walk: 0, money: 0, spdLv: 1, base: [] };
+  let player = { x: 200, y: 350, dir: 1, carrying: null, stun: 0, batCd: 0, swing: 0, walk: 0, money: 0, spdLv: 1, maxSlots: 6, base: [] };
   let others = {};
   let holdingSteal = false, stealProg = 0, nearTarget = null;
   let guards = [], spawns = [], floats = [], sparks = [];
   let joy = { active: false, dx: 0, dy: 0, id: null };
 
   function upCost() { return Math.floor(50 * Math.pow(1.65, player.spdLv - 1)); }
+  function baseUpCost() { return Math.floor(250 * Math.pow(1.85, player.maxSlots - 6)); }
   function totalInc() { return player.base.reduce((s, b) => s + b.inc, 0); }
   function fmt(n) {
     if (n >= 1e6) return (n / 1e6).toFixed(1) + 'M';
@@ -234,20 +247,25 @@
   }
 
   function initLocalWorld() {
-    guards = ZONES.slice(2).map((z, idx) => ({
-      zoneIdx: idx + 2, x: (z.x0 + z.x1) * 0.5, y: WORLD_H * (idx % 2 === 0 ? 0.35 : 0.65),
-      homeX: (z.x0 + z.x1) * 0.5, homeY: WORLD_H * 0.5, dir: -1, spd: z.guardSpd, stun: 0, awake: false, walk: 0
-    }));
+    guards = [];
+    ZONES.forEach((z, zi) => {
+      if (z.guardSpd > 0) {
+        guards.push({
+          zoneIdx: zi, x: (z.x0 + z.x1) * 0.5, y: WORLD_H * (zi % 2 === 0 ? 0.35 : 0.65),
+          homeX: (z.x0 + z.x1) * 0.5, homeY: WORLD_H * 0.5, dir: -1, spd: z.guardSpd, stun: 0, awake: false, walk: 0
+        });
+      }
+    });
     spawns = [];
-    for (let zi = 1; zi < ZONES.length; zi++) {
-      const z = ZONES[zi];
-      for (let k = 0; k < 4; k++) {
+    ZONES.forEach((z, zi) => {
+      if (!z.berry) return;
+      for (let k = 0; k < 3; k++) {
         spawns.push({
-          zoneIdx: zi, x: z.x0 + 70 + Math.random() * (z.x1 - z.x0 - 140), y: 90 + Math.random() * (WORLD_H - 180),
+          zoneIdx: zi, x: z.x0 + 60 + Math.random() * (z.x1 - z.x0 - 120), y: 90 + Math.random() * (WORLD_H - 180),
           berry: { name: z.berry, img: z.img, inc: z.inc, weight: z.weight, hold: z.hold }
         });
       }
-    }
+    });
   }
 
   function updateJoy(cx, cy) {
@@ -296,7 +314,7 @@
     if (!running || player.batCd > 0 || player.stun > 0) return;
     player.batCd = 1.8; player.swing = 0.25;
     Object.entries(others).forEach(([oid, o]) => {
-      if (o.x > SAFE_X && Math.hypot(o.x - player.x, o.y - player.y) < 95) {
+      if (!isSafeZone(o.x) && Math.hypot(o.x - player.x, o.y - player.y) < 95) {
         if (client) client.publish(`nonsan-sb/${roomCode}/hit/${oid}`, JSON.stringify({ by: myNick }));
         addSparks(o.x, o.y, '#fde047');
         addFloat(o.x, o.y - 40, `🏏 ${o.nick} 쾅!`, '#fde047');
@@ -319,12 +337,28 @@
     updateUI();
   });
 
+  baseBtn.addEventListener('click', () => {
+    if (player.maxSlots >= MAX_SLOTS) return;
+    const c = baseUpCost();
+    if (player.money < c) return;
+    player.money -= c; player.maxSlots += 1;
+    addSparks(player.x, player.y, '#fbbf24');
+    addFloat(player.x, player.y - 40, `🏡 기지 확장! (${player.maxSlots}/${MAX_SLOTS}칸)`, '#fde047');
+    updateUI();
+  });
+
   function updateUI() {
     moneyEl.textContent = `💰 ${fmt(player.money)}원`;
-    incEl.textContent = `+${fmt(totalInc())}/초 · ⚡Lv.${player.spdLv}`;
+    incEl.textContent = `+${fmt(totalInc())}/초 · ⚡Lv.${player.spdLv} · 🏡${player.base.length}/${player.maxSlots}`;
     const c = upCost();
-    upCostEl.textContent = `${fmt(c)}원`;
+    upCostEl.textContent = `${fmt(c)}`;
     upBtn.disabled = player.money < c;
+    if (player.maxSlots >= MAX_SLOTS) { baseBtn.textContent = '🏡MAX'; baseBtn.disabled = true; }
+    else {
+      const bc = baseUpCost();
+      baseBtn.innerHTML = `🏡+ ${fmt(bc)}`;
+      baseBtn.disabled = player.money < bc;
+    }
     batBtn.classList.toggle('cd', player.batCd > 0);
     stealBtn.classList.toggle('off', !nearTarget || !!player.carrying || player.stun > 0);
     const now = Date.now();
@@ -352,11 +386,12 @@
     if (secAccum >= 1) {
       secAccum -= 1;
       player.money += totalInc();
-      if (spawns.length < 16) {
-        const zi = 1 + Math.floor(Math.random() * (ZONES.length - 1));
-        const z = ZONES[zi];
+      const berryZones = ZONES.map((z, idx) => ({ z, idx })).filter((o) => o.z.berry);
+      if (spawns.length < 24) {
+        const pick = berryZones[Math.floor(Math.random() * berryZones.length)];
+        const z = pick.z;
         spawns.push({
-          zoneIdx: zi, x: z.x0 + 70 + Math.random() * (z.x1 - z.x0 - 140), y: 90 + Math.random() * (WORLD_H - 180),
+          zoneIdx: pick.idx, x: z.x0 + 60 + Math.random() * (z.x1 - z.x0 - 120), y: 90 + Math.random() * (WORLD_H - 180),
           berry: { name: z.berry, img: z.img, inc: z.inc, weight: z.weight, hold: z.hold }
         });
       }
@@ -369,8 +404,8 @@
     if (player.batCd > 0) player.batCd = Math.max(0, player.batCd - dt);
     if (player.swing > 0) player.swing = Math.max(0, player.swing - dt);
 
-    const baseSpd = 175 + (player.spdLv - 1) * 32;
-    const carryMult = player.carrying ? Math.max(0.48, 1 - player.carrying.weight) : 1;
+    const baseSpd = 185 + (player.spdLv - 1) * 34;
+    const carryMult = player.carrying ? Math.max(0.45, 1 - player.carrying.weight) : 1;
     if (player.stun <= 0 && joy.active && !holdingSteal) {
       player.x = Math.max(36, Math.min(WORLD_W - 36, player.x + joy.dx * baseSpd * carryMult * dt));
       player.y = Math.max(48, Math.min(WORLD_H - 48, player.y + joy.dy * baseSpd * carryMult * dt));
@@ -399,38 +434,41 @@
         const g = guards.find((gg) => gg.zoneIdx === nearTarget.zoneIdx);
         if (g) g.awake = true;
         addSparks(player.x, player.y, '#ff4d6d');
-        addFloat(player.x, player.y - 45, `${player.carrying.name} 훔쳤다! 왼쪽 기지로!`, '#fff');
+        addFloat(player.x, player.y - 45, `${player.carrying.name} 훔쳤다!`, '#fff');
       }
     } else stealProg = 0;
 
     if (player.carrying && player.x <= SAFE_X) {
       const got = player.carrying; player.carrying = null;
       guards.forEach((g) => { g.awake = false; });
-      if (player.base.length < 6) player.base.push(got);
+      if (player.base.length < player.maxSlots) player.base.push(got);
       else {
         player.base.sort((a, b) => a.inc - b.inc);
         if (got.inc > player.base[0].inc) player.base[0] = got;
       }
       player.money += got.inc * 2;
       addSparks(player.x, player.y, '#4ade80');
-      addFloat(player.x, player.y - 45, `${got.name} 등록! +${got.inc}/초`, '#4ade80');
+      addFloat(player.x, player.y - 45, `${got.name} 등록! +${fmt(got.inc)}/초`, '#4ade80');
     }
 
     guards.forEach((g) => {
       if (g.stun > 0) { g.stun = Math.max(0, g.stun - dt); return; }
-      const chasing = g.awake && player.carrying && player.x > SAFE_X;
+      const chasing = g.awake && player.carrying && !isSafeZone(player.x);
       const tx = chasing ? player.x : g.homeX;
       const ty = chasing ? player.y : g.homeY + Math.sin(ts / 900 + g.zoneIdx) * 140;
       const vx = tx - g.x, vy = ty - g.y, len = Math.hypot(vx, vy);
       if (len > 4) {
         const sp = chasing ? g.spd : 55;
-        g.x += (vx / len) * sp * dt; g.y += (vy / len) * sp * dt;
+        const nx = g.x + (vx / len) * sp * dt;
+        const ny = g.y + (vy / len) * sp * dt;
+        if (!isSafeZone(nx)) g.x = nx;
+        g.y = ny;
         g.dir = vx >= 0 ? 1 : -1; g.walk += dt * 10;
       }
-      if (chasing && Math.hypot(player.x - g.x, player.y - g.y) < 42 && player.stun <= 0) {
+      if (chasing && !isSafeZone(player.x) && Math.hypot(player.x - g.x, player.y - g.y) < 42 && player.stun <= 0) {
         player.stun = 1.4; g.awake = false;
         if (player.carrying) { spawns.push({ zoneIdx: g.zoneIdx, x: player.x, y: player.y, berry: player.carrying }); player.carrying = null; }
-        player.x = 180;
+        player.x = 200;
         addFloat(player.x, player.y - 45, '🚨 수호자에게 잡혔다!', '#ef4444');
       }
     });
@@ -440,6 +478,31 @@
     updateUI();
     draw();
     requestAnimationFrame(step);
+  }
+
+  function drawMilkBottle(x, y, size, kind, bob = 0) {
+    const pal = {
+      milk_pink:    { body: '#fbcfe8', cap: '#f43f5e', glow: 'rgba(244,63,94,0.35)' },
+      milk_emerald: { body: '#6ee7b7', cap: '#059669', glow: 'rgba(16,185,129,0.4)' },
+      milk_gold:    { body: '#fde047', cap: '#d97706', glow: 'rgba(250,204,21,0.5)' },
+      milk_diamond: { body: '#a5f3fc', cap: '#0284c7', glow: 'rgba(34,211,238,0.6)' }
+    }[kind];
+    if (!pal) return;
+    ctx.save(); ctx.translate(x, y - bob);
+    const s = size / 48; ctx.scale(s, s);
+    ctx.fillStyle = pal.glow; ctx.beginPath(); ctx.arc(0, -24, 24, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.roundRect(-13, -34, 26, 32, 7); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = pal.body; ctx.beginPath(); ctx.roundRect(-11, -24, 22, 20, 5); ctx.fill();
+    ctx.fillStyle = pal.cap; ctx.beginPath(); ctx.roundRect(-8, -42, 16, 9, 3); ctx.fill(); ctx.stroke();
+    ctx.font = '14px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText(kind === 'milk_diamond' ? '💎' : (kind === 'milk_gold' ? '👑' : '🍓'), 0, -10);
+    ctx.restore();
+  }
+
+  function drawItem(imgKey, x, y, size, bob = 0) {
+    if (imgKey.startsWith('milk_')) drawMilkBottle(x, y, size, imgKey, bob);
+    else drawSprite(imgs[imgKey], x, y, size, 1, bob);
   }
 
   function drawSprite(img, x, y, size, dir = 1, bob = 0) {
@@ -462,8 +525,14 @@
           ctx.fillRect(x, y, w + 0.5, tile + 0.5);
         }
       }
-      ctx.fillStyle = 'rgba(0,0,0,0.52)'; ctx.font = 'bold 14px sans-serif'; ctx.textAlign = 'left';
-      ctx.fillText(z.inc ? `${z.name} (+${z.inc}/초)` : z.name, z.x0 + 16, 30);
+      if (z.safe && !z.home) {
+        ctx.strokeStyle = '#16a34a'; ctx.lineWidth = 5;
+        ctx.strokeRect(z.x0 + 4, 20, z.x1 - z.x0 - 8, WORLD_H - 40);
+        ctx.font = '40px sans-serif'; ctx.textAlign = 'center';
+        ctx.globalAlpha = 0.28; ctx.fillText('🛡️', (z.x0 + z.x1) / 2, WORLD_H / 2 + 12); ctx.globalAlpha = 1;
+      }
+      ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.font = 'bold 14px sans-serif'; ctx.textAlign = 'left';
+      ctx.fillText(z.inc ? `${z.name} (+${fmt(z.inc)}/초)` : z.name, z.x0 + 14, 32);
     });
 
     ctx.fillStyle = '#78350f';
@@ -471,12 +540,12 @@
     ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 8;
     ctx.beginPath(); ctx.moveTo(SAFE_X, 18); ctx.lineTo(SAFE_X, WORLD_H - 18); ctx.stroke();
 
-    player.base.forEach((b, i) => {
-      const bx = 75 + (i % 3) * 95, by = 180 + Math.floor(i / 3) * 140;
-      ctx.fillStyle = 'rgba(255,255,255,0.45)';
-      ctx.beginPath(); ctx.ellipse(bx, by + 6, 30, 14, 0, 0, Math.PI * 2); ctx.fill();
-      drawSprite(imgs[b.img], bx, by, 54);
-    });
+    for (let i = 0; i < player.maxSlots; i++) {
+      const bx = 55 + (i % 5) * 76, by = 150 + Math.floor(i / 5) * 145;
+      ctx.fillStyle = 'rgba(255,255,255,0.40)';
+      ctx.beginPath(); ctx.ellipse(bx, by + 6, 24, 11, 0, 0, Math.PI * 2); ctx.fill();
+      if (player.base[i]) drawItem(player.base[i].img, bx, by, 44);
+    }
 
     const drawables = [];
     spawns.forEach((s) => drawables.push({ kind: 'berry', y: s.y, x: s.x, data: s }));
@@ -494,7 +563,7 @@
         }
         ctx.fillStyle = 'rgba(0,0,0,0.22)';
         ctx.beginPath(); ctx.ellipse(s.x, s.y + 4, 20, 8, 0, 0, Math.PI * 2); ctx.fill();
-        drawSprite(imgs[s.berry.img], s.x, s.y, 48, 1, Math.sin(performance.now() / 280 + s.x) * 3);
+        drawItem(s.berry.img, s.x, s.y, 48, Math.sin(performance.now() / 280 + s.x) * 3);
       } else if (d.kind === 'guard') {
         const g = d.data;
         ctx.fillStyle = 'rgba(0,0,0,0.28)';
@@ -507,7 +576,7 @@
         ctx.fillStyle = 'rgba(0,0,0,0.25)';
         ctx.beginPath(); ctx.ellipse(o.x, o.y + 4, 24, 10, 0, 0, Math.PI * 2); ctx.fill();
         drawSprite(imgs[o.char === 'mint' ? 'mint' : 'blue'], o.x, o.y, 70, o.dir || 1, 0);
-        if (o.carrying) drawSprite(imgs[o.carrying], o.x, o.y - 54, 42);
+        if (o.carrying) drawItem(o.carrying, o.x, o.y - 54, 42);
         ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'center';
         ctx.fillStyle = '#fde047'; ctx.strokeStyle = 'rgba(0,0,0,0.75)'; ctx.lineWidth = 3;
         ctx.strokeText(o.nick, o.x, o.y - 72); ctx.fillText(o.nick, o.x, o.y - 72);
@@ -520,7 +589,7 @@
         ctx.fillStyle = 'rgba(0,0,0,0.28)';
         ctx.beginPath(); ctx.ellipse(player.x, player.y + 4, 24, 10, 0, 0, Math.PI * 2); ctx.fill();
         drawSprite(imgs[myChar], player.x, player.y, 72, player.dir, bob);
-        if (player.carrying) drawSprite(imgs[player.carrying.img], player.x, player.y - 54 - bob, 44);
+        if (player.carrying) drawItem(player.carrying.img, player.x, player.y - 54 - bob, 44);
         ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'center';
         ctx.fillStyle = '#4ade80'; ctx.strokeStyle = 'rgba(0,0,0,0.75)'; ctx.lineWidth = 3;
         ctx.strokeText(myNick, player.x, player.y - 72 - bob); ctx.fillText(myNick, player.x, player.y - 72 - bob);
@@ -570,12 +639,7 @@
     myNick = (nickInp.value || '플레이어').trim();
     roomCode = (roomInp.value || 'nonsan1').trim().replace(/[^a-zA-Z0-9_-]/g, '') || 'nonsan1';
     errEl.textContent = '실시간 서버 연결 중...';
-    try {
-      await loadMqtt();
-    } catch {
-      errEl.textContent = '네트워크 확인 후 다시 눌러 주세요.';
-      return;
-    }
+    try { await loadMqtt(); } catch { errEl.textContent = '네트워크 확인 후 다시 눌러 주세요.'; return; }
 
     client = window.mqtt.connect('wss://broker.emqx.io:8084/mqtt', { clientId: 'ns_' + myId });
     const fallbackTimer = setTimeout(startGame, 2500);
@@ -592,7 +656,7 @@
           const pid = topic.split('/').pop();
           if (pid !== myId) others[pid] = { ...data, ts: Date.now() };
         } else if (topic.includes('/hit/')) {
-          if (player.x > SAFE_X) {
+          if (!isSafeZone(player.x)) {
             player.stun = 2.0;
             if (player.carrying) {
               spawns.push({ zoneIdx: 1, x: player.x, y: player.y, berry: player.carrying });
