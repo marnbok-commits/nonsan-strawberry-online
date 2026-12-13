@@ -417,7 +417,7 @@
   let guards = [], spawns = [], floats = [], sparks = [], missiles = [], bullets = [], telegraphs = [];
   let duel = { active: false, winner: null, endTimer: 0, myHp: 3, oppHp: 3, myCd: 0, oppCd: 0, bullets: [], oppNick: '라이벌', savedX: 0, savedY: 0, myTeam: 'yellow', oppY: 200, syncT: 0 };
   let duelCooldown = 0;
-  let pistolPickup = { active: true, x: 2320, y: 350, respawn: 0 };
+  let gunGrantTimer = 3600;
   let joy = { active: false, dx: 0, dy: 0, id: null };
 
   function upCost() { return Math.floor(50 * Math.pow(1.65, player.spdLv - 1)); }
@@ -458,10 +458,9 @@
 
   function initLocalWorld() {
     loadOnline();
-    missiles = []; bullets = [];
-    pistolPickup = { active: true, x: 2320, y: 350, respawn: 0 };
-    guards = [];
     missiles = []; bullets = []; telegraphs = [];
+    gunGrantTimer = 3600;
+    guards = [];
     ZONES.forEach((z, zi) => {
       if (z.guardSpd > 0) {
         const isDiaBoss = z.img === 'milk_diamond';
@@ -917,20 +916,21 @@
       }
     });
 
-    if (pistolPickup.active) {
-      if (Math.hypot(player.x - pistolPickup.x, player.y - pistolPickup.y) < 48) {
-        pistolPickup.active = false; pistolPickup.respawn = 1800;
-        player.pistolTime = 60.0; player.pistolCd = 0;
-        if (client && client.connected) client.publish(`nonsan-sb/${roomCode}/gun`, JSON.stringify({ by: myNick }));
-        addSparks(player.x, player.y, '#60a5fa');
-        addFloat(player.x, player.y - 50, '🔫 딸기 권총 획득! (1분)', '#60a5fa');
-      }
-    } else {
-      pistolPickup.respawn -= dt;
-      if (pistolPickup.respawn <= 0) {
-        pistolPickup.active = true;
-        pistolPickup.x = 1320 + Math.random() * 2000;
-        pistolPickup.y = 140 + Math.random() * (WORLD_H - 280);
+    // 1시간마다 랜덤 플레이어 1명에게 딸기 권총 지급 (1분 뒤 소멸)
+    gunGrantTimer -= dt;
+    if (gunGrantTimer <= 0) {
+      gunGrantTimer = 3600;
+      const allIds = [myId, ...Object.keys(others)].sort();
+      if (allIds[0] === myId) {
+        const winId = allIds[Math.floor(Math.random() * allIds.length)];
+        const winNick = winId === myId ? myNick : (others[winId]?.nick || '플레이어');
+        if (client && client.connected) {
+          client.publish(`nonsan-sb/${roomCode}/gun`, JSON.stringify({ winnerId: winId, winnerNick: winNick }));
+        } else {
+          player.pistolTime = 60.0; player.pistolCd = 0;
+          addSparks(player.x, player.y, '#60a5fa');
+          addFloat(player.x, player.y - 50, '🔫 1시간 랜덤 딸기 권총 당첨! (1분)', '#60a5fa');
+        }
       }
     }
 
@@ -1279,16 +1279,6 @@
       }
     });
 
-    if (pistolPickup.active) {
-      const bobG = Math.sin(performance.now() / 250) * 5;
-      ctx.fillStyle = 'rgba(59, 130, 246, 0.35)';
-      ctx.beginPath(); ctx.arc(pistolPickup.x, pistolPickup.y - 16 + bobG, 26, 0, Math.PI * 2); ctx.fill();
-      ctx.font = '28px sans-serif'; ctx.textAlign = 'center';
-      ctx.fillText('🔫', pistolPickup.x, pistolPickup.y - 8 + bobG);
-      ctx.font = 'bold 11px sans-serif'; ctx.fillStyle = '#93c5fd';
-      ctx.fillText('딸기 권총 (1분)', pistolPickup.x, pistolPickup.y - 44 + bobG);
-    }
-
     // 보스 공격 빨간색 조준선 / 타겟원
     telegraphs.forEach((t) => {
       ctx.save();
@@ -1627,9 +1617,12 @@
           const pid = topic.split('/').pop();
           if (pid !== myId) others[pid] = { ...data, ts: Date.now() };
         } else if (topic.includes('/gun')) {
-          if (data.by !== myNick) {
-            pistolPickup.active = false; pistolPickup.respawn = 1800;
-            addFloat(player.x, player.y - 60, `🔫 ${data.by}님이 권총 획득!`, '#93c5fd');
+          if (data.winnerId === myId) {
+            player.pistolTime = 60.0; player.pistolCd = 0;
+            addSparks(player.x, player.y, '#60a5fa');
+            addFloat(player.x, player.y - 50, '🔫 1시간 랜덤 딸기 권총 당첨! (1분)', '#60a5fa');
+          } else if (data.winnerNick) {
+            addFloat(player.x, player.y - 60, `🔫 ${data.winnerNick}님에게 딸기 권총 지급! (1분)`, '#93c5fd');
           }
                 } else if (topic.includes('/gift')) {
           if (data.to === myNick && data.item) {
