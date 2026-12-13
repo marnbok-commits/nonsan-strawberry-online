@@ -716,7 +716,7 @@
           if (g.bossType === 'diamond') {
             telegraphs.push({ kind: 'missile', g, tx: player.x, ty: player.y, sx: g.x, sy: g.y - 26, timer: 0.9 });
             g.shotCd = 7.0;
-          } else if (g.bossType === 'cupcake') {
+          } else if (g.bossType === 'cupcake' && player.carrying && player.carrying.img === 'cupcake') {
             telegraphs.push({ kind: 'rifle', g, tx: player.x, ty: player.y, sx: g.x, sy: g.y - 26, timer: 0.85 });
             g.shotCd = 5.0;
           }
