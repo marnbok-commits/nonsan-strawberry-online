@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
 <title>논산 딸기 훔치기 온라인</title>
 <style>
-  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
   html, body {
     margin: 0; padding: 0; width: 100vw; height: 100dvh; overflow: hidden;
     background: #142814; color: #fff;
@@ -191,17 +191,17 @@
   const WORLD_W = 4240, WORLD_H = 700, SAFE_X = 420, MAX_SLOTS = 15;
   const ZONES = [
     { name: '🏡 안전 기지',           x0: 0,    x1: 420,  bg1: '#70e060', bg2: '#62d452', safe: true, home: true },
-    { name: '🍓 설향 밭',             x0: 420,  x1: 820,  bg1: '#54cf48', bg2: '#48c23c', berry: '설향', img: 'berry', inc: 15, weight: 0.05, hold: 0.45, guardSpd: 0 },
-    { name: '✨ 비타베리 온실',        x0: 820,  x1: 1220, bg1: '#38bdf8', bg2: '#2cb0ea', berry: '비타베리', img: 'berry', inc: 55, weight: 0.12, hold: 0.70, guardSpd: 145 },
+    { name: '🍓 설향 밭',             x0: 420,  x1: 820,  bg1: '#54cf48', bg2: '#48c23c', berry: '설향', img: 'berry', inc: 15, weight: 0.05, hold: 0.35, guardSpd: 0 },
+    { name: '✨ 비타베리 온실',        x0: 820,  x1: 1220, bg1: '#38bdf8', bg2: '#2cb0ea', berry: '비타베리', img: 'berry', inc: 55, weight: 0.12, hold: 0.50, guardSpd: 145 },
     { name: '🛡️ 안전 쉼터 1',         x0: 1220, x1: 1420, bg1: '#86efac', bg2: '#6ee7b7', safe: true },
-    { name: '👑 킹스베리 왕국',        x0: 1420, x1: 1820, bg1: '#f472b6', bg2: '#e85ea5', berry: '킹스베리', img: 'berry', inc: 220, weight: 0.19, hold: 0.95, guardSpd: 185 },
-    { name: '🌟 황금딸기 금고',        x0: 1820, x1: 2220, bg1: '#facc15', bg2: '#eab308', berry: '황금딸기', img: 'gold', inc: 700, weight: 0.25, hold: 1.15, guardSpd: 220 },
+    { name: '👑 킹스베리 왕국',        x0: 1420, x1: 1820, bg1: '#f472b6', bg2: '#e85ea5', berry: '킹스베리', img: 'berry', inc: 220, weight: 0.19, hold: 0.65, guardSpd: 185 },
+    { name: '🌟 황금딸기 금고',        x0: 1820, x1: 2220, bg1: '#facc15', bg2: '#eab308', berry: '황금딸기', img: 'gold', inc: 700, weight: 0.25, hold: 0.75, guardSpd: 220 },
     { name: '🛡️ 안전 쉼터 2',         x0: 2220, x1: 2420, bg1: '#86efac', bg2: '#6ee7b7', safe: true },
-    { name: '🥛 딸기우유 목장',        x0: 2420, x1: 2820, bg1: '#fda4af', bg2: '#fb7185', berry: '딸기우유', img: 'milk_pink', inc: 2200, weight: 0.30, hold: 1.30, guardSpd: 250 },
-    { name: '💚 에메랄드 딸기우유',     x0: 2820, x1: 3220, bg1: '#34d399', bg2: '#10b981', berry: '에메랄드 딸기우유', img: 'milk_emerald', inc: 6500, weight: 0.35, hold: 1.45, guardSpd: 280 },
+    { name: '🥛 딸기우유 목장',        x0: 2420, x1: 2820, bg1: '#fda4af', bg2: '#fb7185', berry: '딸기우유', img: 'milk_pink', inc: 2200, weight: 0.30, hold: 0.80, guardSpd: 250 },
+    { name: '💚 에메랄드 딸기우유',     x0: 2820, x1: 3220, bg1: '#34d399', bg2: '#10b981', berry: '에메랄드 딸기우유', img: 'milk_emerald', inc: 6500, weight: 0.35, hold: 0.88, guardSpd: 280 },
     { name: '🛡️ 안전 쉼터 3',         x0: 3220, x1: 3420, bg1: '#86efac', bg2: '#6ee7b7', safe: true },
-    { name: '🏆 금 딸기우유',          x0: 3420, x1: 3820, bg1: '#fbbf24', bg2: '#f59e0b', berry: '금 딸기우유', img: 'milk_gold', inc: 18000, weight: 0.40, hold: 1.60, guardSpd: 310 },
-    { name: '💎 다이아몬드 딸기우유',   x0: 3820, x1: 4240, bg1: '#67e8f9', bg2: '#22d3ee', berry: '다이아몬드 딸기우유', img: 'milk_diamond', inc: 50000, weight: 0.45, hold: 1.80, guardSpd: 340 }
+    { name: '🏆 금 딸기우유',          x0: 3420, x1: 3820, bg1: '#fbbf24', bg2: '#f59e0b', berry: '금 딸기우유', img: 'milk_gold', inc: 18000, weight: 0.40, hold: 0.95, guardSpd: 310 },
+    { name: '💎 다이아몬드 딸기우유',   x0: 3820, x1: 4240, bg1: '#67e8f9', bg2: '#22d3ee', berry: '다이아몬드 딸기우유', img: 'milk_diamond', inc: 50000, weight: 0.45, hold: 1.05, guardSpd: 340 }
   ];
 
   function isSafeZone(x) { return ZONES.some((z) => z.safe && x >= z.x0 && x <= z.x1); }
@@ -301,13 +301,15 @@
   joyPad.addEventListener('pointerup', endJoy);
   joyPad.addEventListener('pointercancel', endJoy);
 
+  stealBtn.addEventListener('contextmenu', (e) => e.preventDefault());
   stealBtn.addEventListener('pointerdown', (e) => {
-    e.stopPropagation();
+    e.preventDefault(); e.stopPropagation();
     if (!running || !nearTarget || player.carrying || player.stun > 0) return;
+    try { stealBtn.setPointerCapture(e.pointerId); } catch {}
     holdingSteal = true; stealBtn.classList.add('holding');
   });
+  stealBtn.addEventListener('pointerup', () => { holdingSteal = false; stealBtn.classList.remove('holding'); });
   window.addEventListener('pointerup', () => { holdingSteal = false; stealBtn.classList.remove('holding'); });
-  window.addEventListener('pointercancel', () => { holdingSteal = false; stealBtn.classList.remove('holding'); });
 
   batBtn.addEventListener('pointerdown', (e) => {
     e.stopPropagation();
@@ -420,7 +422,7 @@
 
     nearTarget = null;
     if (!player.carrying && player.stun <= 0) {
-      let best = 68;
+      let best = 90;
       spawns.forEach((s) => { const d = Math.hypot(s.x - player.x, s.y - player.y); if (d < best) { best = d; nearTarget = s; } });
     }
 
