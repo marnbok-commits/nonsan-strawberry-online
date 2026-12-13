@@ -73,6 +73,13 @@
     display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer;
   }
   .bat-btn.cd { opacity: 0.45; filter: grayscale(0.6); }
+  .gun-btn {
+    pointer-events: auto; width: 64px; height: 64px; border-radius: 50%;
+    border: 3px solid #fff; background: linear-gradient(135deg, #3b82f6, #1d4ed8);
+    color: #fff; font-weight: 800; font-size: 11px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer;
+  }
+  .gun-btn.off { opacity: 0.28; filter: grayscale(0.8); }
   .steal-btn {
     pointer-events: auto; width: 80px; height: 80px; border-radius: 50%;
     border: 3px solid #fff; background: linear-gradient(135deg, #ff4d6d, #e11d48);
@@ -125,6 +132,7 @@
     <div class="top-right">
       <button class="up-btn" id="upBtn">⚡ <span id="upCost">50</span></button>
       <button class="up-btn base-btn" id="baseBtn">🏡+ <span id="baseCost">250</span></button>
+      <button class="icon-btn" id="friendBtn">👥친구</button>
       <button class="icon-btn" id="flipBtn">방향↩️</button>
     </div>
   </div>
@@ -132,6 +140,7 @@
   <div class="hud-btns">
     <div class="joy-pad" id="joyPad"><div class="joy-knob" id="joyKnob"></div></div>
     <div class="right-btns">
+      <button class="gun-btn off" id="gunBtn">🔫<br>권총</button>
       <button class="bat-btn" id="batBtn">🏏<br>방망이</button>
       <button class="steal-btn off" id="stealBtn">🍓<br>꾹훔치기</button>
     </div>
@@ -139,16 +148,30 @@
 
   <div class="modal" id="modal">
     <h2>🍓 논산 딸기 훔치기 온라인</h2>
+    <div class="char-pick" id="roomTypePick">
+      <button class="char-opt sel" data-rtype="public">🌐 공개 광장 (모두 함께)</button>
+      <button class="char-opt" data-rtype="private">🔒 비밀 방 (코드 입력)</button>
+    </div>
     <div class="form-row">
       <input class="inp" id="nickInp" placeholder="내 닉네임" maxlength="8" value="아빠" />
-      <input class="inp" id="roomInp" placeholder="방 코드" maxlength="12" value="nonsan1" />
+      <input class="inp" id="roomInp" placeholder="방 코드" maxlength="12" value="nonsan1" style="display:none;" />
     </div>
-    <div class="char-pick">
+    <div class="char-pick" id="charPick">
       <button class="char-opt sel" data-char="blue"><img src="hero_blue.png" />파란 곰</button>
       <button class="char-opt" data-char="mint"><img src="hero.png" />민트 곰</button>
     </div>
     <button class="m-btn" id="joinBtn">온라인 방 입장!</button>
-    <div class="err" id="errEl">딸기우유 4단계 + 안전 쉼터 + 기지 1층/2층 16칸 확장!</div>
+    <div class="err" id="errEl">공개 광장에선 모르는 사람과도 실시간으로 만나요!</div>
+  </div>
+
+  <div class="modal hidden" id="friendModal">
+    <h2>👥 친구 · 서버 합류</h2>
+    <div class="form-row">
+      <input class="inp" id="friendInp" placeholder="친구 닉네임" maxlength="8" />
+      <button class="up-btn" id="addFriendBtn" style="padding:10px 14px;font-size:14px;">+ 친구 추가</button>
+    </div>
+    <div id="friendList" style="width:100%;max-width:340px;max-height:170px;overflow-y:auto;display:flex;flex-direction:column;gap:6px;"></div>
+    <button class="icon-btn" id="closeFriendBtn" style="padding:8px 18px;font-size:14px;">닫기</button>
   </div>
 </div>
 
@@ -163,21 +186,36 @@
   const upBtn = document.getElementById('upBtn');
   const upCostEl = document.getElementById('upCost');
   const baseBtn = document.getElementById('baseBtn');
+  const gunBtn = document.getElementById('gunBtn');
   const stealBtn = document.getElementById('stealBtn');
   const batBtn = document.getElementById('batBtn');
   const joyPad = document.getElementById('joyPad');
   const joyKnob = document.getElementById('joyKnob');
   const flipBtn = document.getElementById('flipBtn');
+  const friendBtn = document.getElementById('friendBtn');
+  const friendModal = document.getElementById('friendModal');
+  const friendInp = document.getElementById('friendInp');
+  const addFriendBtn = document.getElementById('addFriendBtn');
+  const friendListEl = document.getElementById('friendList');
+  const closeFriendBtn = document.getElementById('closeFriendBtn');
   const modal = document.getElementById('modal');
   const nickInp = document.getElementById('nickInp');
   const roomInp = document.getElementById('roomInp');
   const joinBtn = document.getElementById('joinBtn');
   const errEl = document.getElementById('errEl');
 
-  let myChar = 'blue';
-  document.querySelectorAll('.char-opt').forEach((btn) => {
+  let myChar = 'blue', roomType = 'public';
+  document.querySelectorAll('#roomTypePick .char-opt').forEach((btn) => {
     btn.onclick = () => {
-      document.querySelectorAll('.char-opt').forEach((b) => b.classList.remove('sel'));
+      document.querySelectorAll('#roomTypePick .char-opt').forEach((b) => b.classList.remove('sel'));
+      btn.classList.add('sel');
+      roomType = btn.dataset.rtype;
+      roomInp.style.display = roomType === 'private' ? 'inline-block' : 'none';
+    };
+  });
+  document.querySelectorAll('#charPick .char-opt').forEach((btn) => {
+    btn.onclick = () => {
+      document.querySelectorAll('#charPick .char-opt').forEach((b) => b.classList.remove('sel'));
       btn.classList.add('sel');
       myChar = btn.dataset.char;
     };
@@ -224,10 +262,11 @@
   let roomCode = 'nonsan1', myNick = '아빠', client = null;
   let running = false, lastTs = 0, secAccum = 0, syncAccum = 0;
   let cam = { x: 0, y: 160 };
-  let player = { x: 200, y: 350, dir: 1, carrying: null, stun: 0, batCd: 0, swing: 0, walk: 0, money: 0, spdLv: 1, maxSlots: 6, base: [] };
+  let player = { x: 200, y: 350, dir: 1, carrying: null, stun: 0, batCd: 0, swing: 0, pistolTime: 0, pistolCd: 0, walk: 0, money: 0, spdLv: 1, maxSlots: 6, base: [] };
   let others = {};
   let holdingSteal = false, stealProg = 0, nearTarget = null;
-  let guards = [], spawns = [], floats = [], sparks = [];
+  let guards = [], spawns = [], floats = [], sparks = [], missiles = [], bullets = [];
+  let pistolPickup = { active: true, x: 2320, y: 350, respawn: 0 };
   let joy = { active: false, dx: 0, dy: 0, id: null };
 
   function upCost() { return Math.floor(50 * Math.pow(1.65, player.spdLv - 1)); }
@@ -247,11 +286,14 @@
   }
 
   function initLocalWorld() {
+    missiles = []; bullets = [];
+    pistolPickup = { active: true, x: 2320, y: 350, respawn: 0 };
     guards = [];
     ZONES.forEach((z, zi) => {
       if (z.guardSpd > 0) {
+        const isBoss = zi === ZONES.length - 1;
         guards.push({
-          zoneIdx: zi, x: (z.x0 + z.x1) * 0.5, y: WORLD_H * (zi % 2 === 0 ? 0.35 : 0.65),
+          zoneIdx: zi, isBoss, shotCd: 2.0, x: (z.x0 + z.x1) * 0.5, y: WORLD_H * (zi % 2 === 0 ? 0.35 : 0.65),
           homeX: (z.x0 + z.x1) * 0.5, homeY: WORLD_H * 0.5, dir: -1, spd: z.guardSpd, stun: 0, awake: false, walk: 0
         });
       }
@@ -330,6 +372,25 @@
     });
   });
 
+  gunBtn.addEventListener('pointerdown', (e) => {
+    e.stopPropagation();
+    if (!running || player.pistolTime <= 0 || player.pistolCd > 0 || player.stun > 0) return;
+    player.pistolCd = 5.0;
+    let vx = player.dir * 540, vy = 0;
+    let bestD = 750, targetG = null;
+    guards.forEach((g) => {
+      const d = Math.hypot(g.x - player.x, g.y - player.y);
+      if (d < bestD) { bestD = d; targetG = g; }
+    });
+    if (targetG) {
+      const len = Math.hypot(targetG.x - player.x, targetG.y - player.y) || 1;
+      vx = ((targetG.x - player.x) / len) * 560;
+      vy = ((targetG.y - player.y) / len) * 560;
+    }
+    bullets.push({ x: player.x, y: player.y - 26, vx, vy, life: 1.5 });
+    addFloat(player.x, player.y - 45, '🔫 탕!!', '#60a5fa');
+  });
+
   upBtn.addEventListener('click', () => {
     const c = upCost();
     if (player.money < c) return;
@@ -363,18 +424,24 @@
     }
     batBtn.classList.toggle('cd', player.batCd > 0);
     stealBtn.classList.toggle('off', !nearTarget || !!player.carrying || player.stun > 0);
+    gunBtn.classList.toggle('off', player.pistolTime <= 0 || player.pistolCd > 0 || player.stun > 0);
+    gunBtn.innerHTML = player.pistolTime > 0 ? (player.pistolCd > 0 ? `🔫<br>${Math.ceil(player.pistolCd)}s` : `🔫<br>${Math.ceil(player.pistolTime)}s`) : '🔫<br>권총';
     const now = Date.now();
     Object.keys(others).forEach((k) => { if (now - (others[k].ts || 0) > 6000) delete others[k]; });
-    roomBadge.textContent = `방: ${roomCode} · ${1 + Object.keys(others).length}명`;
+    roomBadge.textContent = `${roomCode === 'public-plaza' ? '🌐광장' : roomCode} · ${1 + Object.keys(others).length}명`;
   }
 
   function syncMe() {
     if (!client || !client.connected) return;
+    const now = Date.now();
     client.publish(`nonsan-sb/${roomCode}/pos/${myId}`, JSON.stringify({
       nick: myNick, char: myChar,
       x: Math.round(player.x), y: Math.round(player.y), dir: player.dir,
       carrying: player.carrying ? player.carrying.img : null,
-      ts: Date.now()
+      ts: now
+    }));
+    client.publish(`nonsan-sb/presence/${encodeURIComponent(myNick)}`, JSON.stringify({
+      nick: myNick, room: roomCode, ts: now
     }));
   }
 
@@ -405,6 +472,8 @@
     if (player.stun > 0) player.stun = Math.max(0, player.stun - dt);
     if (player.batCd > 0) player.batCd = Math.max(0, player.batCd - dt);
     if (player.swing > 0) player.swing = Math.max(0, player.swing - dt);
+    if (player.pistolTime > 0) player.pistolTime = Math.max(0, player.pistolTime - dt);
+    if (player.pistolCd > 0) player.pistolCd = Math.max(0, player.pistolCd - dt);
 
     const baseSpd = 185 + (player.spdLv - 1) * 34;
     const carryMult = player.carrying ? Math.max(0.45, 1 - player.carrying.weight) : 1;
@@ -455,6 +524,14 @@
 
     guards.forEach((g) => {
       if (g.stun > 0) { g.stun = Math.max(0, g.stun - dt); return; }
+      if (g.isBoss) {
+        g.shotCd = Math.max(0, g.shotCd - dt);
+        if (g.shotCd <= 0 && !isSafeZone(player.x) && Math.hypot(player.x - g.x, player.y - g.y) < 560) {
+          const len = Math.hypot(player.x - g.x, player.y - g.y) || 1;
+          missiles.push({ x: g.x, y: g.y - 26, vx: ((player.x - g.x) / len) * 280, vy: ((player.y - g.y) / len) * 280, life: 2.5 });
+          g.shotCd = 2.0;
+        }
+      }
       const chasing = g.awake && player.carrying && !isSafeZone(player.x);
       const tx = chasing ? player.x : g.homeX;
       const ty = chasing ? player.y : g.homeY + Math.sin(ts / 900 + g.zoneIdx) * 140;
@@ -473,6 +550,59 @@
         player.x = 200;
         addFloat(player.x, player.y - 45, '🚨 수호자에게 잡혔다!', '#ef4444');
       }
+    });
+
+    if (pistolPickup.active) {
+      if (Math.hypot(player.x - pistolPickup.x, player.y - pistolPickup.y) < 48) {
+        pistolPickup.active = false; pistolPickup.respawn = 1800;
+        player.pistolTime = 60.0; player.pistolCd = 0;
+        if (client && client.connected) client.publish(`nonsan-sb/${roomCode}/gun`, JSON.stringify({ by: myNick }));
+        addSparks(player.x, player.y, '#60a5fa');
+        addFloat(player.x, player.y - 50, '🔫 딸기 권총 획득! (1분)', '#60a5fa');
+      }
+    } else {
+      pistolPickup.respawn -= dt;
+      if (pistolPickup.respawn <= 0) {
+        pistolPickup.active = true;
+        pistolPickup.x = 1320 + Math.random() * 2000;
+        pistolPickup.y = 140 + Math.random() * (WORLD_H - 280);
+      }
+    }
+
+    bullets = bullets.filter((b) => {
+      b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt;
+      let hit = false;
+      guards.forEach((g) => {
+        if (!hit && Math.hypot(b.x - g.x, b.y - (g.y - 24)) < 48) {
+          g.stun = 20.0; hit = true;
+          addSparks(g.x, g.y, '#60a5fa');
+          addFloat(g.x, g.y - 55, g.isBoss ? '🔫 보스 20초 기절!!' : '🔫 20초 기절!!', '#60a5fa');
+        }
+      });
+      Object.entries(others).forEach(([oid, o]) => {
+        if (!hit && !isSafeZone(o.x) && Math.hypot(b.x - o.x, b.y - (o.y - 24)) < 40) {
+          hit = true;
+          if (client) client.publish(`nonsan-sb/${roomCode}/hit/${oid}`, JSON.stringify({ by: myNick }));
+          addFloat(o.x, o.y - 45, `🔫 ${o.nick} 명중!`, '#60a5fa');
+        }
+      });
+      return !hit && b.life > 0;
+    });
+
+    missiles = missiles.filter((m) => {
+      m.x += m.vx * dt; m.y += m.vy * dt; m.life -= dt;
+      if (isSafeZone(m.x)) return false;
+      let hit = false;
+      if (!isSafeZone(player.x) && player.stun <= 0 && Math.hypot(m.x - player.x, m.y - (player.y - 24)) < 32) {
+        hit = true; player.stun = 1.2;
+        if (player.carrying) {
+          spawns.push({ zoneIdx: ZONES.length - 1, x: player.x, y: player.y, berry: player.carrying });
+          player.carrying = null;
+        }
+        player.x = 200;
+        addFloat(player.x, player.y - 45, '💥 딸기 미사일 명중!', '#ef4444');
+      }
+      return !hit && m.life > 0;
     });
 
     floats = floats.filter((f) => { f.y -= 30 * dt; f.life -= dt; return f.life > 0; });
@@ -619,10 +749,11 @@
       } else if (d.kind === 'guard') {
         const g = d.data;
         ctx.fillStyle = 'rgba(0,0,0,0.28)';
-        ctx.beginPath(); ctx.ellipse(g.x, g.y + 4, 26, 10, 0, 0, Math.PI * 2); ctx.fill();
-        drawSprite(imgs.guard, g.x, g.y, 74, g.dir, g.stun > 0 ? 0 : Math.abs(Math.sin(g.walk)) * 4);
-        ctx.font = 'bold 16px sans-serif'; ctx.textAlign = 'center';
-        ctx.fillText(g.stun > 0 ? '😵' : (g.awake ? '🚨' : '💤'), g.x, g.y - 68);
+        ctx.beginPath(); ctx.ellipse(g.x, g.y + 4, g.isBoss ? 34 : 26, 10, 0, 0, Math.PI * 2); ctx.fill();
+        drawSprite(imgs.guard, g.x, g.y, g.isBoss ? 96 : 74, g.dir, g.stun > 0 ? 0 : Math.abs(Math.sin(g.walk)) * 4);
+        ctx.font = 'bold 15px sans-serif'; ctx.textAlign = 'center';
+        const gState = g.stun > 0 ? `😵 ${Math.ceil(g.stun)}s` : (g.isBoss ? '👑 BOSS' : (g.awake ? '🚨' : '💤'));
+        ctx.fillText(gState, g.x, g.y - (g.isBoss ? 86 : 68));
       } else if (d.kind === 'other') {
         const o = d.data;
         ctx.fillStyle = 'rgba(0,0,0,0.25)';
@@ -656,6 +787,25 @@
       }
     });
 
+    if (pistolPickup.active) {
+      const bobG = Math.sin(performance.now() / 250) * 5;
+      ctx.fillStyle = 'rgba(59, 130, 246, 0.35)';
+      ctx.beginPath(); ctx.arc(pistolPickup.x, pistolPickup.y - 16 + bobG, 26, 0, Math.PI * 2); ctx.fill();
+      ctx.font = '28px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText('🔫', pistolPickup.x, pistolPickup.y - 8 + bobG);
+      ctx.font = 'bold 11px sans-serif'; ctx.fillStyle = '#93c5fd';
+      ctx.fillText('딸기 권총 (1분)', pistolPickup.x, pistolPickup.y - 44 + bobG);
+    }
+
+    bullets.forEach((b) => {
+      ctx.fillStyle = '#38bdf8'; ctx.beginPath(); ctx.arc(b.x, b.y, 8, 0, Math.PI * 2); ctx.fill();
+      ctx.font = '14px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('🍓', b.x, b.y + 5);
+    });
+    missiles.forEach((m) => {
+      ctx.fillStyle = 'rgba(239,68,68,0.45)'; ctx.beginPath(); ctx.arc(m.x, m.y, 14, 0, Math.PI * 2); ctx.fill();
+      ctx.font = '20px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('🍓', m.x, m.y + 7);
+    });
+
     sparks.forEach((s) => {
       ctx.globalAlpha = Math.max(0, s.life * 2); ctx.fillStyle = s.color;
       ctx.beginPath(); ctx.arc(s.x, s.y, 4, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1;
@@ -687,9 +837,71 @@
     running = true; lastTs = 0; requestAnimationFrame(step);
   }
 
+  let friends = JSON.parse(localStorage.getItem('ns_friends') || '[]');
+  let friendRooms = {};
+
+  function saveFriends() { localStorage.setItem('ns_friends', JSON.stringify(friends)); }
+  function renderFriends() {
+    friendListEl.innerHTML = '';
+    if (friends.length === 0) {
+      friendListEl.innerHTML = '<div style="font-size:12px;color:#94a3b8;">아직 추가한 친구가 없어요. 닉네임으로 추가해 보세요!</div>';
+      return;
+    }
+    const now = Date.now();
+    friends.forEach((fn) => {
+      const info = friendRooms[fn];
+      const online = info && (now - info.ts < 8000);
+      const row = document.createElement('div');
+      row.style.cssText = 'display:flex;align-items:center;justify-content:space-between;background:rgba(255,255,255,0.08);padding:7px 10px;border-radius:10px;font-size:13px;';
+      const roomLabel = online ? (info.room === 'public-plaza' ? '🌐공개광장' : info.room) : '오프라인';
+      row.innerHTML = `<span><b>${fn}</b> <small style="color:${online ? '#4ade80' : '#94a3b8'}">(${roomLabel})</small></span>`;
+      const btns = document.createElement('div');
+      btns.style.cssText = 'display:flex;gap:6px;';
+      if (online && info.room !== roomCode) {
+        const go = document.createElement('button');
+        go.className = 'up-btn'; go.textContent = '🚀 합류';
+        go.onclick = () => switchRoom(info.room);
+        btns.appendChild(go);
+      }
+      const del = document.createElement('button');
+      del.className = 'icon-btn'; del.textContent = '삭제';
+      del.onclick = () => { friends = friends.filter((x) => x !== fn); saveFriends(); renderFriends(); };
+      btns.appendChild(del);
+      row.appendChild(btns);
+      friendListEl.appendChild(row);
+    });
+  }
+
+  function switchRoom(targetRoom) {
+    if (!client || !client.connected) return;
+    client.unsubscribe(`nonsan-sb/${roomCode}/pos/+`);
+    client.unsubscribe(`nonsan-sb/${roomCode}/hit/${myId}`);
+    client.unsubscribe(`nonsan-sb/${roomCode}/gun`);
+    roomCode = targetRoom;
+    others = {};
+    client.subscribe(`nonsan-sb/${roomCode}/pos/+`);
+    client.subscribe(`nonsan-sb/${roomCode}/hit/${myId}`);
+    client.subscribe(`nonsan-sb/${roomCode}/gun`);
+    friendModal.classList.add('hidden');
+    addFloat(player.x, player.y - 45, `🚀 ${roomCode === 'public-plaza' ? '공개 광장' : roomCode} 합류!`, '#4ade80');
+    updateUI();
+  }
+
+  friendBtn.onclick = () => { renderFriends(); friendModal.classList.remove('hidden'); };
+  closeFriendBtn.onclick = () => friendModal.classList.add('hidden');
+  addFriendBtn.onclick = () => {
+    const fn = (friendInp.value || '').trim();
+    if (!fn || friends.includes(fn)) return;
+    friends.push(fn); saveFriends(); friendInp.value = '';
+    if (client && client.connected) client.subscribe(`nonsan-sb/presence/${encodeURIComponent(fn)}`);
+    renderFriends();
+  };
+
   joinBtn.onclick = async () => {
     myNick = (nickInp.value || '플레이어').trim();
-    roomCode = (roomInp.value || 'nonsan1').trim().replace(/[^a-zA-Z0-9_-]/g, '') || 'nonsan1';
+    roomCode = roomType === 'public'
+      ? 'public-plaza'
+      : ((roomInp.value || 'nonsan1').trim().replace(/[^a-zA-Z0-9_-]/g, '') || 'nonsan1');
     errEl.textContent = '실시간 서버 연결 중...';
     try { await loadMqtt(); } catch { errEl.textContent = '네트워크 확인 후 다시 눌러 주세요.'; return; }
 
@@ -699,14 +911,24 @@
       clearTimeout(fallbackTimer);
       client.subscribe(`nonsan-sb/${roomCode}/pos/+`);
       client.subscribe(`nonsan-sb/${roomCode}/hit/${myId}`);
+      client.subscribe(`nonsan-sb/${roomCode}/gun`);
+      friends.forEach((fn) => client.subscribe(`nonsan-sb/presence/${encodeURIComponent(fn)}`));
       startGame();
     });
     client.on('message', (topic, msg) => {
       try {
         const data = JSON.parse(msg.toString());
-        if (topic.includes('/pos/')) {
+        if (topic.includes('/presence/')) {
+          friendRooms[data.nick] = { room: data.room, ts: Date.now() };
+          if (!friendModal.classList.contains('hidden')) renderFriends();
+        } else if (topic.includes('/pos/')) {
           const pid = topic.split('/').pop();
           if (pid !== myId) others[pid] = { ...data, ts: Date.now() };
+        } else if (topic.includes('/gun')) {
+          if (data.by !== myNick) {
+            pistolPickup.active = false; pistolPickup.respawn = 1800;
+            addFloat(player.x, player.y - 60, `🔫 ${data.by}님이 권총 획득!`, '#93c5fd');
+          }
         } else if (topic.includes('/hit/')) {
           if (!isSafeZone(player.x)) {
             player.stun = 2.0;
