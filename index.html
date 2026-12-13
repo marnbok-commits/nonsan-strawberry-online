@@ -270,7 +270,9 @@
   const joinBtn = document.getElementById('joinBtn');
   const errEl = document.getElementById('errEl');
 
-  let myAnimal = 'bear', myOutfit = '#2563eb', roomType = 'public';
+  let myAnimal = localStorage.getItem('ns_on_animal') || 'bear';
+  let myOutfit = localStorage.getItem('ns_on_outfit') || '#2563eb';
+  let roomType = 'public';
   const ANIMALS = [
     { id: 'duck', label: '🦆 오리' },
     { id: 'bear', label: '🐻 곰' },
@@ -434,7 +436,28 @@
     }
   }
 
+  function saveOnline() {
+    localStorage.setItem('ns_on_money', String(Math.floor(player.money)));
+    localStorage.setItem('ns_on_spdlv', String(player.spdLv));
+    localStorage.setItem('ns_on_activespdlv', String(player.activeSpdLv || player.spdLv));
+    localStorage.setItem('ns_on_slots', String(player.maxSlots));
+    localStorage.setItem('ns_on_base', JSON.stringify(player.base));
+    localStorage.setItem('ns_on_bag', JSON.stringify(player.bag));
+    localStorage.setItem('ns_on_animal', myAnimal);
+    localStorage.setItem('ns_on_outfit', myOutfit);
+  }
+  function loadOnline() {
+    player.money = Number(localStorage.getItem('ns_on_money') || '0');
+    player.spdLv = Math.max(1, Number(localStorage.getItem('ns_on_spdlv') || '1'));
+    player.activeSpdLv = Math.min(player.spdLv, Math.max(1, Number(localStorage.getItem('ns_on_activespdlv') || player.spdLv)));
+    player.maxSlots = Math.min(MAX_SLOTS, Math.max(6, Number(localStorage.getItem('ns_on_slots') || '6')));
+    try { player.base = JSON.parse(localStorage.getItem('ns_on_base') || '[]'); } catch { player.base = []; }
+    try { player.bag = JSON.parse(localStorage.getItem('ns_on_bag') || '[]'); } catch { player.bag = []; }
+  }
+  loadOnline();
+
   function initLocalWorld() {
+    loadOnline();
     missiles = []; bullets = [];
     pistolPickup = { active: true, x: 2320, y: 350, respawn: 0 };
     guards = [];
@@ -569,6 +592,7 @@
     const c = upCost();
     if (player.money < c) return;
     player.money -= c; player.spdLv += 1; player.activeSpdLv = player.spdLv;
+    saveOnline();
     addSparks(player.x, player.y, '#4ade80');
     addFloat(player.x, player.y - 40, `⚡ 속도 Lv.${player.spdLv} UP!`, '#4ade80');
     updateUI();
@@ -579,6 +603,7 @@
     const c = baseUpCost();
     if (player.money < c) return;
     player.money -= c; player.maxSlots += 1;
+    saveOnline();
     addSparks(player.x, player.y, '#fbbf24');
     addFloat(player.x, player.y - 40, `🏡 기지 확장! (${player.maxSlots}/${MAX_SLOTS}칸)`, '#fde047');
     updateUI();
@@ -784,6 +809,7 @@
     if (secAccum >= 1) {
       secAccum -= 1;
       player.money += totalInc();
+      saveOnline();
       const berryZones = ZONES.map((z, idx) => ({ z, idx })).filter((o) => o.z.berry);
       if (spawns.length < 24) {
         const pick = berryZones[Math.floor(Math.random() * berryZones.length)];
@@ -1478,7 +1504,7 @@
       b.className = 'char-opt' + (myAnimal === a.id ? ' sel' : '');
       b.style.cssText = 'padding:6px 10px;font-size:12px;';
       b.textContent = a.label;
-      b.onclick = () => { myAnimal = a.id; renderCustom(); };
+      b.onclick = () => { myAnimal = a.id; saveOnline(); renderCustom(); };
       animalPickEl.appendChild(b);
     });
     colorPickEl.innerHTML = '';
@@ -1487,17 +1513,17 @@
       const isSel = myOutfit === c.val;
       b.style.cssText = `border:2px solid ${isSel ? '#fde047' : 'rgba(255,255,255,0.25)'};border-radius:10px;padding:4px 8px;font-size:11px;font-weight:700;cursor:pointer;color:${c.val === '#f8fafc' || c.val === '#facc15' || c.val === '#fbcfe8' || c.val === '#a3e635' || c.val === '#7dd3fc' ? '#0f172a' : '#fff'};background:${c.val === 'rainbow' ? 'linear-gradient(90deg,#ef4444,#facc15,#22c55e,#3b82f6,#a855f7)' : c.val};`;
       b.textContent = c.name;
-      b.onclick = () => { myOutfit = c.val; renderCustom(); };
+      b.onclick = () => { myOutfit = c.val; saveOnline(); renderCustom(); };
       colorPickEl.appendChild(b);
     });
   }
   spdDownBtn.onclick = () => {
     player.activeSpdLv = Math.max(1, (player.activeSpdLv || 1) - 1);
-    updateUI(); renderCustom();
+    saveOnline(); updateUI(); renderCustom();
   };
   spdUpBtn.onclick = () => {
     player.activeSpdLv = Math.min(player.spdLv, (player.activeSpdLv || 1) + 1);
-    updateUI(); renderCustom();
+    saveOnline(); updateUI(); renderCustom();
   };
   customBtn.onclick = () => { renderCustom(); customModal.classList.remove('hidden'); };
   closeCustomBtn.onclick = () => customModal.classList.add('hidden');
