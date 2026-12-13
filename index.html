@@ -1,0 +1,597 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<title>논산 딸기 훔치기 온라인</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+  html, body {
+    margin: 0; padding: 0; width: 100vw; height: 100dvh; overflow: hidden;
+    background: #142814; color: #fff;
+    font-family: -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+  }
+  .app { position: fixed; inset: 0; overflow: hidden; }
+  .app.rot-ccw {
+    width: 100dvh; height: 100vw; left: 50%; top: 50%;
+    transform: translate(-50%, -50%) rotate(-90deg);
+  }
+  .app.rot-cw {
+    width: 100dvh; height: 100vw; left: 50%; top: 50%;
+    transform: translate(-50%, -50%) rotate(90deg);
+  }
+  canvas { width: 100%; height: 100%; display: block; touch-action: none; }
+
+  .top-hud {
+    position: absolute; top: 10px; left: 14px; right: 14px;
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    pointer-events: none; z-index: 10;
+  }
+  .money-box {
+    background: rgba(18, 22, 26, 0.82); border: 2px solid rgba(255,255,255,0.28);
+    border-radius: 14px; padding: 5px 12px; font-weight: 800; font-size: 16px; color: #4ade80;
+    display: flex; align-items: center; gap: 10px;
+  }
+  .sub-hud { font-size: 12px; color: #fde047; }
+  .room-badge {
+    background: rgba(18, 22, 26, 0.78); border: 1.5px solid rgba(255,255,255,0.3);
+    border-radius: 999px; padding: 4px 10px; font-size: 12px; font-weight: 700;
+  }
+  .top-right { display: flex; gap: 6px; pointer-events: auto; }
+  .up-btn {
+    border: 2px solid #fff; border-radius: 12px; padding: 6px 11px;
+    background: linear-gradient(135deg, #22c55e, #15803d);
+    color: #fff; font-weight: 800; font-size: 13px; cursor: pointer;
+  }
+  .up-btn:disabled { opacity: 0.45; filter: grayscale(0.7); }
+  .icon-btn {
+    border: 1.5px solid rgba(255,255,255,0.38); border-radius: 12px; padding: 6px 10px;
+    background: rgba(18, 22, 26, 0.78); color: #fff; font-size: 12px; font-weight: 700; cursor: pointer;
+  }
+
+  .hud-btns {
+    position: absolute; left: 22px; right: 22px; bottom: 26px;
+    display: flex; align-items: flex-end; justify-content: space-between;
+    pointer-events: none; z-index: 10;
+  }
+  .joy-pad {
+    pointer-events: auto; width: 96px; height: 96px; border-radius: 50%;
+    background: rgba(255,255,255,0.22); border: 2.5px solid rgba(255,255,255,0.55);
+    position: relative; touch-action: none;
+  }
+  .joy-knob {
+    width: 42px; height: 42px; border-radius: 50%;
+    background: linear-gradient(135deg, #34d399, #059669); border: 2.5px solid #fff;
+    position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); pointer-events: none;
+  }
+  .right-btns { display: flex; align-items: flex-end; gap: 12px; }
+  .bat-btn {
+    pointer-events: auto; width: 64px; height: 64px; border-radius: 50%;
+    border: 3px solid #fff; background: linear-gradient(135deg, #f59e0b, #dc2626);
+    color: #fff; font-weight: 800; font-size: 12px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer;
+  }
+  .bat-btn.cd { opacity: 0.45; filter: grayscale(0.6); }
+  .steal-btn {
+    pointer-events: auto; width: 80px; height: 80px; border-radius: 50%;
+    border: 3px solid #fff; background: linear-gradient(135deg, #ff4d6d, #e11d48);
+    color: #fff; font-weight: 800; font-size: 12px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    cursor: pointer; touch-action: none;
+  }
+  .steal-btn.off { opacity: 0.35; filter: grayscale(0.6); }
+  .steal-btn.holding { transform: scale(0.92); }
+
+  .modal {
+    position: absolute; inset: 0; background: rgba(14, 18, 22, 0.90);
+    backdrop-filter: blur(5px); z-index: 30;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: 18px; text-align: center; color: #fff; gap: 10px;
+  }
+  .modal.hidden { display: none; }
+  .modal h2 { font-size: 24px; margin: 0; }
+  .form-row { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+  .inp {
+    padding: 10px 12px; border-radius: 12px; border: 2px solid rgba(255,255,255,0.28);
+    background: rgba(255,255,255,0.12); color: #fff; font-size: 15px; width: 150px; text-align: center;
+  }
+  .char-pick { display: flex; gap: 10px; }
+  .char-opt {
+    border: 2px solid rgba(255,255,255,0.25); border-radius: 14px; padding: 6px 12px;
+    background: rgba(255,255,255,0.08); cursor: pointer; display: flex; align-items: center; gap: 6px;
+    font-size: 14px; font-weight: 700; color: #fff;
+  }
+  .char-opt.sel { border-color: #4ade80; background: rgba(74, 222, 128, 0.22); }
+  .char-opt img { width: 34px; height: 34px; object-fit: contain; }
+  .m-btn {
+    width: 100%; max-width: 240px; border: none; border-radius: 14px;
+    padding: 12px; background: linear-gradient(135deg, #ff4d6d, #e11d48); color: #fff;
+    font-weight: 800; font-size: 18px; cursor: pointer;
+  }
+  .err { font-size: 12px; color: #fca5a5; min-height: 16px; }
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <canvas id="cv"></canvas>
+
+  <div class="top-hud">
+    <div class="money-box">
+      <span id="moneyEl">💰 0원</span>
+      <span class="sub-hud" id="incEl">+0/초 · ⚡Lv.1</span>
+    </div>
+    <div class="room-badge" id="roomBadge">방: nonsan1 · 1명</div>
+    <div class="top-right">
+      <button class="up-btn" id="upBtn">⚡ 속도 <span id="upCost">50원</span></button>
+      <button class="icon-btn" id="flipBtn">방향↩️</button>
+    </div>
+  </div>
+
+  <div class="hud-btns">
+    <div class="joy-pad" id="joyPad"><div class="joy-knob" id="joyKnob"></div></div>
+    <div class="right-btns">
+      <button class="bat-btn" id="batBtn">🏏<br>방망이</button>
+      <button class="steal-btn off" id="stealBtn">🍓<br>꾹훔치기</button>
+    </div>
+  </div>
+
+  <div class="modal" id="modal">
+    <h2>🍓 논산 딸기 훔치기 온라인</h2>
+    <div class="form-row">
+      <input class="inp" id="nickInp" placeholder="내 닉네임" maxlength="8" value="아빠" />
+      <input class="inp" id="roomInp" placeholder="방 코드" maxlength="12" value="nonsan1" />
+    </div>
+    <div class="char-pick">
+      <button class="char-opt sel" data-char="blue"><img src="hero_blue.png" />파란 곰</button>
+      <button class="char-opt" data-char="mint"><img src="hero.png" />민트 곰</button>
+    </div>
+    <button class="m-btn" id="joinBtn">온라인 방 입장!</button>
+    <div class="err" id="errEl"></div>
+  </div>
+</div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import { getDatabase, ref, set, update, onValue, onDisconnect, push, remove } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
+
+const appFirebase = initializeApp({ databaseURL: "https://strawberry-4cf8e-default-rtdb.firebaseio.com" });
+const db = getDatabase(appFirebase);
+
+const appEl = document.getElementById('app');
+const cv = document.getElementById('cv');
+const ctx = cv.getContext('2d');
+const moneyEl = document.getElementById('moneyEl');
+const incEl = document.getElementById('incEl');
+const roomBadge = document.getElementById('roomBadge');
+const upBtn = document.getElementById('upBtn');
+const upCostEl = document.getElementById('upCost');
+const stealBtn = document.getElementById('stealBtn');
+const batBtn = document.getElementById('batBtn');
+const joyPad = document.getElementById('joyPad');
+const joyKnob = document.getElementById('joyKnob');
+const flipBtn = document.getElementById('flipBtn');
+const modal = document.getElementById('modal');
+const nickInp = document.getElementById('nickInp');
+const roomInp = document.getElementById('roomInp');
+const joinBtn = document.getElementById('joinBtn');
+const errEl = document.getElementById('errEl');
+
+let myChar = 'blue';
+document.querySelectorAll('.char-opt').forEach((btn) => {
+  btn.onclick = () => {
+    document.querySelectorAll('.char-opt').forEach((b) => b.classList.remove('sel'));
+    btn.classList.add('sel');
+    myChar = btn.dataset.char;
+  };
+});
+
+const imgs = {};
+[['blue','hero_blue.png'], ['mint','hero.png'], ['guard','guard.png'], ['berry','berry.png'], ['gold','goldberry.png']].forEach(([k, src]) => {
+  const im = new Image(); im.src = src; imgs[k] = im;
+});
+
+const WORLD_W = 2200, WORLD_H = 700, SAFE_X = 360;
+const ZONES = [
+  { name: '🏡 안전 기지',    x0: 0,    x1: 360,  bg1: '#70e060', bg2: '#62d452' },
+  { name: '🍓 설향 밭',      x0: 360,  x1: 820,  bg1: '#54cf48', bg2: '#48c23c', berry: '설향', img: 'berry', inc: 15, weight: 0.05, hold: 0.45, guardSpd: 0 },
+  { name: '✨ 비타베리 온실', x0: 820,  x1: 1280, bg1: '#38bdf8', bg2: '#2cb0ea', berry: '비타베리', img: 'berry', inc: 55, weight: 0.14, hold: 0.75, guardSpd: 145 },
+  { name: '👑 킹스베리 왕국', x0: 1280, x1: 1740, bg1: '#f472b6', bg2: '#e85ea5', berry: '킹스베리', img: 'berry', inc: 220, weight: 0.24, hold: 1.05, guardSpd: 185 },
+  { name: '💎 황금딸기 금고', x0: 1740, x1: 2200, bg1: '#facc15', bg2: '#eab308', berry: '황금딸기', img: 'gold', inc: 700, weight: 0.34, hold: 1.35, guardSpd: 225 }
+];
+
+let W = 720, H = 380, isPortrait = false, rotMode = 'ccw';
+function resize() {
+  const vw = window.innerWidth, vh = window.innerHeight;
+  isPortrait = vh > vw;
+  appEl.classList.remove('rot-ccw', 'rot-cw');
+  if (isPortrait) appEl.classList.add(rotMode === 'ccw' ? 'rot-ccw' : 'rot-cw');
+  W = isPortrait ? vh : vw; H = isPortrait ? vw : vh;
+  cv.width = W * devicePixelRatio; cv.height = H * devicePixelRatio;
+  ctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+}
+resize();
+window.addEventListener('resize', resize);
+flipBtn.addEventListener('click', () => { rotMode = rotMode === 'ccw' ? 'cw' : 'ccw'; resize(); });
+
+const myId = 'p_' + Math.random().toString(36).slice(2, 9);
+let roomCode = 'nonsan1', myNick = '아빠';
+let running = false, lastTs = 0, secAccum = 0, syncAccum = 0;
+let cam = { x: 0, y: 160 };
+let player = { x: 180, y: 350, dir: 1, carrying: null, stun: 0, batCd: 0, swing: 0, walk: 0, money: 0, spdLv: 1, base: [] };
+let others = {};
+let holdingSteal = false, stealProg = 0, nearTarget = null;
+let guards = [], spawns = [], floats = [], sparks = [];
+let joy = { active: false, dx: 0, dy: 0, id: null };
+
+function upCost() { return Math.floor(50 * Math.pow(1.65, player.spdLv - 1)); }
+function totalInc() { return player.base.reduce((s, b) => s + b.inc, 0); }
+function fmt(n) {
+  if (n >= 1e6) return (n / 1e6).toFixed(1) + 'M';
+  if (n >= 1e3) return (n / 1e3).toFixed(1) + 'K';
+  return Math.floor(n).toLocaleString();
+}
+function addFloat(x, y, text, color = '#fff') { floats.push({ x, y, text, color, life: 1.1 }); }
+function addSparks(x, y, color) {
+  for (let i = 0; i < 10; i++) {
+    const a = Math.random() * Math.PI * 2, sp = 60 + Math.random() * 120;
+    sparks.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, color, life: 0.45 });
+  }
+}
+
+function initLocalWorld() {
+  guards = ZONES.slice(2).map((z, idx) => ({
+    zoneIdx: idx + 2, x: (z.x0 + z.x1) * 0.5, y: WORLD_H * (idx % 2 === 0 ? 0.35 : 0.65),
+    homeX: (z.x0 + z.x1) * 0.5, homeY: WORLD_H * 0.5, dir: -1, spd: z.guardSpd, stun: 0, awake: false, walk: 0
+  }));
+  spawns = [];
+  for (let zi = 1; zi < ZONES.length; zi++) {
+    const z = ZONES[zi];
+    for (let k = 0; k < 4; k++) {
+      spawns.push({
+        zoneIdx: zi, x: z.x0 + 70 + Math.random() * (z.x1 - z.x0 - 140), y: 90 + Math.random() * (WORLD_H - 180),
+        berry: { name: z.berry, img: z.img, inc: z.inc, weight: z.weight, hold: z.hold }
+      });
+    }
+  }
+}
+
+// 조이스틱
+function updateJoy(cx, cy) {
+  const r = joyPad.getBoundingClientRect();
+  const ox = r.left + r.width / 2, oy = r.top + r.height / 2;
+  const rawDx = cx - ox, rawDy = cy - oy;
+  let vx = rawDx, vy = rawDy;
+  if (isPortrait) {
+    if (rotMode === 'ccw') { vx = -rawDy; vy = rawDx; }
+    else { vx = rawDy; vy = -rawDx; }
+  }
+  const maxR = 34, len = Math.hypot(vx, vy);
+  if (len > 4) {
+    joy.dx = vx / len; joy.dy = vy / len;
+    const cl = Math.min(len, maxR);
+    joyKnob.style.transform = `translate(calc(-50% + ${(vx / len) * cl}px), calc(-50% + ${(vy / len) * cl}px))`;
+  } else {
+    joy.dx = 0; joy.dy = 0;
+    joyKnob.style.transform = 'translate(-50%, -50%)';
+  }
+}
+joyPad.addEventListener('pointerdown', (e) => {
+  if (!running) return;
+  joy.id = e.pointerId; joy.active = true;
+  joyPad.setPointerCapture(e.pointerId); updateJoy(e.clientX, e.clientY);
+});
+joyPad.addEventListener('pointermove', (e) => { if (joy.active && e.pointerId === joy.id) updateJoy(e.clientX, e.clientY); });
+function endJoy(e) {
+  if (e.pointerId !== joy.id) return;
+  joy.active = false; joy.dx = 0; joy.dy = 0; joy.id = null;
+  joyKnob.style.transform = 'translate(-50%, -50%)';
+}
+joyPad.addEventListener('pointerup', endJoy);
+joyPad.addEventListener('pointercancel', endJoy);
+
+stealBtn.addEventListener('pointerdown', (e) => {
+  e.stopPropagation();
+  if (!running || !nearTarget || player.carrying || player.stun > 0) return;
+  holdingSteal = true; stealBtn.classList.add('holding');
+});
+window.addEventListener('pointerup', () => { holdingSteal = false; stealBtn.classList.remove('holding'); });
+window.addEventListener('pointercancel', () => { holdingSteal = false; stealBtn.classList.remove('holding'); });
+
+batBtn.addEventListener('pointerdown', (e) => {
+  e.stopPropagation();
+  if (!running || player.batCd > 0 || player.stun > 0) return;
+  player.batCd = 1.8; player.swing = 0.25;
+  // 다른 온라인 플레이어 타격!
+  Object.entries(others).forEach(([oid, o]) => {
+    if (o.x > SAFE_X && Math.hypot(o.x - player.x, o.y - player.y) < 95) {
+      push(ref(db, `rooms/${roomCode}/hits/${oid}`), { by: myNick, ts: Date.now() });
+      addSparks(o.x, o.y, '#fde047');
+      addFloat(o.x, o.y - 40, `🏏 ${o.nick} 쾅!`, '#fde047');
+    }
+  });
+  guards.forEach((g) => {
+    if (Math.hypot(g.x - player.x, g.y - player.y) < 105) {
+      g.stun = 2.6; addSparks(g.x, g.y, '#fde047');
+      addFloat(g.x, g.y - 40, '🏏 수호자 기절!', '#fde047');
+    }
+  });
+});
+
+upBtn.addEventListener('click', () => {
+  const c = upCost();
+  if (player.money < c) return;
+  player.money -= c; player.spdLv += 1;
+  addSparks(player.x, player.y, '#4ade80');
+  addFloat(player.x, player.y - 40, `⚡ 속도 Lv.${player.spdLv} UP!`, '#4ade80');
+  updateUI();
+});
+
+function updateUI() {
+  moneyEl.textContent = `💰 ${fmt(player.money)}원`;
+  incEl.textContent = `+${fmt(totalInc())}/초 · ⚡Lv.${player.spdLv}`;
+  const c = upCost();
+  upCostEl.textContent = `${fmt(c)}원`;
+  upBtn.disabled = player.money < c;
+  batBtn.classList.toggle('cd', player.batCd > 0);
+  stealBtn.classList.toggle('off', !nearTarget || !!player.carrying || player.stun > 0);
+  roomBadge.textContent = `방: ${roomCode} · ${1 + Object.keys(others).length}명`;
+}
+
+function syncMe() {
+  set(ref(db, `rooms/${roomCode}/players/${myId}`), {
+    nick: myNick, char: myChar,
+    x: Math.round(player.x), y: Math.round(player.y), dir: player.dir,
+    carrying: player.carrying ? player.carrying.img : null,
+    stun: player.stun > 0, money: Math.floor(player.money), ts: Date.now()
+  });
+}
+
+function step(ts) {
+  if (!running) return;
+  if (!lastTs) lastTs = ts;
+  const dt = Math.min(0.05, (ts - lastTs) / 1000);
+  lastTs = ts;
+
+  secAccum += dt;
+  if (secAccum >= 1) {
+    secAccum -= 1;
+    player.money += totalInc();
+    if (spawns.length < 16) {
+      const zi = 1 + Math.floor(Math.random() * (ZONES.length - 1));
+      const z = ZONES[zi];
+      spawns.push({
+        zoneIdx: zi, x: z.x0 + 70 + Math.random() * (z.x1 - z.x0 - 140), y: 90 + Math.random() * (WORLD_H - 180),
+        berry: { name: z.berry, img: z.img, inc: z.inc, weight: z.weight, hold: z.hold }
+      });
+    }
+  }
+
+  syncAccum += dt;
+  if (syncAccum >= 0.08) { syncAccum = 0; syncMe(); }
+
+  if (player.stun > 0) player.stun = Math.max(0, player.stun - dt);
+  if (player.batCd > 0) player.batCd = Math.max(0, player.batCd - dt);
+  if (player.swing > 0) player.swing = Math.max(0, player.swing - dt);
+
+  const baseSpd = 175 + (player.spdLv - 1) * 32;
+  const carryMult = player.carrying ? Math.max(0.48, 1 - player.carrying.weight) : 1;
+  if (player.stun <= 0 && joy.active && !holdingSteal) {
+    player.x = Math.max(36, Math.min(WORLD_W - 36, player.x + joy.dx * baseSpd * carryMult * dt));
+    player.y = Math.max(48, Math.min(WORLD_H - 48, player.y + joy.dy * baseSpd * carryMult * dt));
+    if (Math.abs(joy.dx) > 0.1) player.dir = joy.dx >= 0 ? 1 : -1;
+    player.walk += dt * 14;
+  } else player.walk = 0;
+
+  const targetCamX = Math.max(0, Math.min(WORLD_W - W, player.x - W * 0.42));
+  const targetCamY = Math.max(0, Math.min(WORLD_H - H, player.y - H * 0.5));
+  cam.x += (targetCamX - cam.x) * Math.min(1, dt * 8);
+  cam.y += (targetCamY - cam.y) * Math.min(1, dt * 8);
+
+  nearTarget = null;
+  if (!player.carrying && player.stun <= 0) {
+    let best = 68;
+    spawns.forEach((s) => { const d = Math.hypot(s.x - player.x, s.y - player.y); if (d < best) { best = d; nearTarget = s; } });
+  }
+
+  if (holdingSteal && nearTarget && !player.carrying && player.stun <= 0) {
+    stealProg += dt / nearTarget.berry.hold;
+    if (stealProg >= 1) {
+      stealProg = 0; holdingSteal = false; stealBtn.classList.remove('holding');
+      const idx = spawns.indexOf(nearTarget);
+      if (idx >= 0) spawns.splice(idx, 1);
+      player.carrying = nearTarget.berry;
+      const g = guards.find((gg) => gg.zoneIdx === nearTarget.zoneIdx);
+      if (g) g.awake = true;
+      addSparks(player.x, player.y, '#ff4d6d');
+      addFloat(player.x, player.y - 45, `${player.carrying.name} 훔쳤다! 왼쪽 기지로!`, '#fff');
+    }
+  } else stealProg = 0;
+
+  if (player.carrying && player.x <= SAFE_X) {
+    const got = player.carrying; player.carrying = null;
+    guards.forEach((g) => { g.awake = false; });
+    if (player.base.length < 6) player.base.push(got);
+    else {
+      player.base.sort((a, b) => a.inc - b.inc);
+      if (got.inc > player.base[0].inc) player.base[0] = got;
+    }
+    player.money += got.inc * 2;
+    addSparks(player.x, player.y, '#4ade80');
+    addFloat(player.x, player.y - 45, `${got.name} 등록! +${got.inc}/초`, '#4ade80');
+  }
+
+  guards.forEach((g) => {
+    if (g.stun > 0) { g.stun = Math.max(0, g.stun - dt); return; }
+    const chasing = g.awake && player.carrying && player.x > SAFE_X;
+    const tx = chasing ? player.x : g.homeX;
+    const ty = chasing ? player.y : g.homeY + Math.sin(ts / 900 + g.zoneIdx) * 140;
+    const vx = tx - g.x, vy = ty - g.y, len = Math.hypot(vx, vy);
+    if (len > 4) {
+      const sp = chasing ? g.spd : 55;
+      g.x += (vx / len) * sp * dt; g.y += (vy / len) * sp * dt;
+      g.dir = vx >= 0 ? 1 : -1; g.walk += dt * 10;
+    }
+    if (chasing && Math.hypot(player.x - g.x, player.y - g.y) < 42 && player.stun <= 0) {
+      player.stun = 1.4; g.awake = false;
+      if (player.carrying) { spawns.push({ zoneIdx: g.zoneIdx, x: player.x, y: player.y, berry: player.carrying }); player.carrying = null; }
+      player.x = 180;
+      addFloat(player.x, player.y - 45, '🚨 수호자에게 잡혔다!', '#ef4444');
+    }
+  });
+
+  floats = floats.filter((f) => { f.y -= 30 * dt; f.life -= dt; return f.life > 0; });
+  sparks = sparks.filter((s) => { s.x += s.vx * dt; s.y += s.vy * dt; s.life -= dt; return s.life > 0; });
+  updateUI();
+  draw();
+  requestAnimationFrame(step);
+}
+
+function drawSprite(img, x, y, size, dir = 1, bob = 0) {
+  if (!img || !img.complete) return;
+  ctx.save(); ctx.translate(x, y - bob); ctx.scale(dir, 1);
+  ctx.drawImage(img, -size / 2, -size * 0.88, size, size);
+  ctx.restore();
+}
+
+function draw() {
+  ctx.clearRect(0, 0, W, H);
+  ctx.save(); ctx.translate(-cam.x, -cam.y);
+
+  const tile = 64;
+  ZONES.forEach((z) => {
+    for (let x = z.x0; x < z.x1; x += tile) {
+      const w = Math.min(tile, z.x1 - x);
+      for (let y = 0; y < WORLD_H; y += tile) {
+        ctx.fillStyle = (Math.floor(x / tile) + Math.floor(y / tile)) % 2 === 0 ? z.bg1 : z.bg2;
+        ctx.fillRect(x, y, w + 0.5, tile + 0.5);
+      }
+    }
+    ctx.fillStyle = 'rgba(0,0,0,0.52)'; ctx.font = 'bold 14px sans-serif'; ctx.textAlign = 'left';
+    ctx.fillText(z.inc ? `${z.name} (+${z.inc}/초)` : z.name, z.x0 + 16, 30);
+  });
+
+  ctx.fillStyle = '#78350f';
+  ctx.fillRect(0, 0, WORLD_W, 18); ctx.fillRect(0, WORLD_H - 18, WORLD_W, 18);
+  ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 8;
+  ctx.beginPath(); ctx.moveTo(SAFE_X, 18); ctx.lineTo(SAFE_X, WORLD_H - 18); ctx.stroke();
+
+  player.base.forEach((b, i) => {
+    const bx = 75 + (i % 3) * 95, by = 180 + Math.floor(i / 3) * 140;
+    ctx.fillStyle = 'rgba(255,255,255,0.45)';
+    ctx.beginPath(); ctx.ellipse(bx, by + 6, 30, 14, 0, 0, Math.PI * 2); ctx.fill();
+    drawSprite(imgs[b.img], bx, by, 54);
+  });
+
+  const drawables = [];
+  spawns.forEach((s) => drawables.push({ kind: 'berry', y: s.y, x: s.x, data: s }));
+  guards.forEach((g) => drawables.push({ kind: 'guard', y: g.y, x: g.x, data: g }));
+  Object.values(others).forEach((o) => drawables.push({ kind: 'other', y: o.y, x: o.x, data: o }));
+  drawables.push({ kind: 'me', y: player.y, x: player.x });
+  drawables.sort((a, b) => a.y - b.y);
+
+  drawables.forEach((d) => {
+    if (d.kind === 'berry') {
+      const s = d.data;
+      if (s === nearTarget && !player.carrying) {
+        ctx.strokeStyle = '#ff4d6d'; ctx.lineWidth = 3.5;
+        ctx.beginPath(); ctx.ellipse(s.x, s.y + 4, 28, 13, 0, 0, Math.PI * 2); ctx.stroke();
+      }
+      ctx.fillStyle = 'rgba(0,0,0,0.22)';
+      ctx.beginPath(); ctx.ellipse(s.x, s.y + 4, 20, 8, 0, 0, Math.PI * 2); ctx.fill();
+      drawSprite(imgs[s.berry.img], s.x, s.y, 48, 1, Math.sin(performance.now() / 280 + s.x) * 3);
+    } else if (d.kind === 'guard') {
+      const g = d.data;
+      ctx.fillStyle = 'rgba(0,0,0,0.28)';
+      ctx.beginPath(); ctx.ellipse(g.x, g.y + 4, 26, 10, 0, 0, Math.PI * 2); ctx.fill();
+      drawSprite(imgs.guard, g.x, g.y, 74, g.dir, g.stun > 0 ? 0 : Math.abs(Math.sin(g.walk)) * 4);
+      ctx.font = 'bold 16px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText(g.stun > 0 ? '😵' : (g.awake ? '🚨' : '💤'), g.x, g.y - 68);
+    } else if (d.kind === 'other') {
+      const o = d.data;
+      ctx.fillStyle = 'rgba(0,0,0,0.25)';
+      ctx.beginPath(); ctx.ellipse(o.x, o.y + 4, 24, 10, 0, 0, Math.PI * 2); ctx.fill();
+      drawSprite(imgs[o.char === 'mint' ? 'mint' : 'blue'], o.x, o.y, 70, o.dir || 1, 0);
+      if (o.carrying) drawSprite(imgs[o.carrying], o.x, o.y - 54, 42);
+      ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillStyle = '#fde047'; ctx.strokeStyle = 'rgba(0,0,0,0.75)'; ctx.lineWidth = 3;
+      ctx.strokeText(o.nick, o.x, o.y - 72); ctx.fillText(o.nick, o.x, o.y - 72);
+    } else {
+      const bob = Math.abs(Math.sin(player.walk)) * 6;
+      if (player.swing > 0) {
+        ctx.strokeStyle = 'rgba(250, 204, 21, 0.85)'; ctx.lineWidth = 6;
+        ctx.beginPath(); ctx.arc(player.x, player.y - 24, 64, 0, Math.PI * 2); ctx.stroke();
+      }
+      ctx.fillStyle = 'rgba(0,0,0,0.28)';
+      ctx.beginPath(); ctx.ellipse(player.x, player.y + 4, 24, 10, 0, 0, Math.PI * 2); ctx.fill();
+      drawSprite(imgs[myChar], player.x, player.y, 72, player.dir, bob);
+      if (player.carrying) drawSprite(imgs[player.carrying.img], player.x, player.y - 54 - bob, 44);
+      ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillStyle = '#4ade80'; ctx.strokeStyle = 'rgba(0,0,0,0.75)'; ctx.lineWidth = 3;
+      ctx.strokeText(myNick, player.x, player.y - 72 - bob); ctx.fillText(myNick, player.x, player.y - 72 - bob);
+      if (holdingSteal && stealProg > 0) {
+        ctx.strokeStyle = 'rgba(0,0,0,0.3)'; ctx.lineWidth = 6;
+        ctx.beginPath(); ctx.arc(player.x, player.y - 34, 34, 0, Math.PI * 2); ctx.stroke();
+        ctx.strokeStyle = '#ff4d6d'; ctx.lineWidth = 6;
+        ctx.beginPath();
+        ctx.arc(player.x, player.y - 34, 34, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, stealProg));
+        ctx.stroke();
+      }
+    }
+  });
+
+  sparks.forEach((s) => {
+    ctx.globalAlpha = Math.max(0, s.life * 2); ctx.fillStyle = s.color;
+    ctx.beginPath(); ctx.arc(s.x, s.y, 4, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1;
+  });
+  floats.forEach((f) => {
+    ctx.globalAlpha = Math.max(0, f.life); ctx.fillStyle = f.color;
+    ctx.strokeStyle = 'rgba(0,0,0,0.65)'; ctx.lineWidth = 3;
+    ctx.font = 'bold 16px sans-serif'; ctx.textAlign = 'center';
+    ctx.strokeText(f.text, f.x, f.y); ctx.fillText(f.text, f.x, f.y); ctx.globalAlpha = 1;
+  });
+  ctx.restore();
+}
+
+joinBtn.onclick = async () => {
+  myNick = (nickInp.value || '플레이어').trim();
+  roomCode = (roomInp.value || 'nonsan1').trim().replace(/[^a-zA-Z0-9_-]/g, '') || 'nonsan1';
+  errEl.textContent = '접속 중...';
+  try {
+    const meRef = ref(db, `rooms/${roomCode}/players/${myId}`);
+    await set(meRef, { nick: myNick, char: myChar, x: 180, y: 350, dir: 1, money: 0, ts: Date.now() });
+    onDisconnect(meRef).remove();
+
+    onValue(ref(db, `rooms/${roomCode}/players`), (snap) => {
+      const val = snap.val() || {};
+      const now = Date.now();
+      const next = {};
+      Object.entries(val).forEach(([k, v]) => {
+        if (k !== myId && now - (v.ts || 0) < 15000) next[k] = v;
+      });
+      others = next;
+    });
+
+    onValue(ref(db, `rooms/${roomCode}/hits/${myId}`), (snap) => {
+      const val = snap.val();
+      if (!val) return;
+      remove(ref(db, `rooms/${roomCode}/hits/${myId}`));
+      if (player.x > SAFE_X) {
+        player.stun = 2.0;
+        if (player.carrying) {
+          spawns.push({ zoneIdx: 1, x: player.x, y: player.y, berry: player.carrying });
+          player.carrying = null;
+        }
+        addFloat(player.x, player.y - 45, '🏏 방망이에 맞았다!', '#fde047');
+      }
+    });
+
+    modal.classList.add('hidden');
+    resize(); initLocalWorld();
+    running = true; lastTs = 0; requestAnimationFrame(step);
+  } catch (e) {
+    errEl.textContent = 'DB 규칙이 아직 잠겨 있어요! Firebase 규칙을 true로 게시해 주세요.';
+  }
+};
+</script>
+</body>
+</html>
