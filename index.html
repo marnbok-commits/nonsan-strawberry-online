@@ -138,8 +138,15 @@
       <button class="icon-btn" id="duelBtn" style="background:linear-gradient(135deg, #ef4444, #b91c1c);font-weight:800;">🌉 다리 결투</button>
       <button class="icon-btn" id="exitDuelBtn" style="display:none;background:linear-gradient(135deg, #334155, #0f172a);font-weight:800;">🚪 나가기</button>
       <button class="icon-btn" id="friendBtn">👥친구</button>
+      <button class="icon-btn" id="chatBtn" style="background:linear-gradient(135deg, #0284c7, #0369a1);font-weight:800;">💬채팅</button>
       <button class="icon-btn" id="flipBtn">방향↩️</button>
     </div>
+  </div>
+  <div id="chatFeed" style="position:fixed;top:52px;left:12px;z-index:18;width:240px;max-width:52vw;display:flex;flex-direction:column;gap:3px;pointer-events:none;font-size:11px;"></div>
+  <div id="chatBar" class="hidden" style="position:fixed;top:52px;left:50%;transform:translateX(-50%);z-index:35;display:flex;gap:6px;background:rgba(15,23,42,0.92);padding:6px 8px;border-radius:12px;border:1px solid rgba(255,255,255,0.2);">
+    <input class="inp" id="chatInp" placeholder="채팅 입력..." maxlength="40" style="width:170px;padding:6px 10px;font-size:13px;" />
+    <button class="up-btn" id="chatSendBtn" style="padding:6px 12px;font-size:13px;">전송</button>
+    <button class="icon-btn" id="chatCloseBtn" style="padding:6px 9px;font-size:12px;">✕</button>
   </div>
 
   <div class="hud-btns">
@@ -255,6 +262,12 @@
   const sellAllBtn = document.getElementById('sellAllBtn');
   const closeShopBtn = document.getElementById('closeShopBtn');
   const friendBtn = document.getElementById('friendBtn');
+  const chatBtn = document.getElementById('chatBtn');
+  const chatFeedEl = document.getElementById('chatFeed');
+  const chatBar = document.getElementById('chatBar');
+  const chatInp = document.getElementById('chatInp');
+  const chatSendBtn = document.getElementById('chatSendBtn');
+  const chatCloseBtn = document.getElementById('chatCloseBtn');
   const friendModal = document.getElementById('friendModal');
   const friendInp = document.getElementById('friendInp');
   const addFriendBtn = document.getElementById('addFriendBtn');
@@ -1255,6 +1268,9 @@
         ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'center';
         ctx.fillStyle = '#fde047'; ctx.strokeStyle = 'rgba(0,0,0,0.75)'; ctx.lineWidth = 3;
         ctx.strokeText(o.nick, o.x, o.y - 72); ctx.fillText(o.nick, o.x, o.y - 72);
+        if (o.chatText && Date.now() - (o.chatTs || 0) < 4500) {
+          drawSpeechBubble(o.x, o.y - 96, o.chatText);
+        }
       } else {
         const bob = Math.abs(Math.sin(player.walk)) * 6;
         if (player.swing > 0) {
@@ -1268,6 +1284,9 @@
         ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'center';
         ctx.fillStyle = '#4ade80'; ctx.strokeStyle = 'rgba(0,0,0,0.75)'; ctx.lineWidth = 3;
         ctx.strokeText(myNick, player.x, player.y - 72 - bob); ctx.fillText(myNick, player.x, player.y - 72 - bob);
+        if (myChat.text && Date.now() - myChat.ts < 4500) {
+          drawSpeechBubble(player.x, player.y - 96 - bob, myChat.text);
+        }
         if (holdingSteal && stealProg > 0) {
           ctx.strokeStyle = 'rgba(0,0,0,0.3)'; ctx.lineWidth = 6;
           ctx.beginPath(); ctx.arc(player.x, player.y - 34, 34, 0, Math.PI * 2); ctx.stroke();
@@ -1378,13 +1397,15 @@
     client.unsubscribe(`nonsan-sb/${roomCode}/hit/${myId}`);
     client.unsubscribe(`nonsan-sb/${roomCode}/gun`);
     client.unsubscribe(`nonsan-sb/${roomCode}/gift`);
+    client.unsubscribe(`nonsan-sb/${roomCode}/chat`);
     roomCode = targetRoom;
     others = {};
     client.subscribe(`nonsan-sb/${roomCode}/pos/+`);
     client.subscribe(`nonsan-sb/${roomCode}/hit/${myId}`);
-          client.subscribe(`nonsan-sb/${roomCode}/gun`);
-      client.subscribe(`nonsan-sb/${roomCode}/gift`);
-      client.subscribe(`nonsan-sb/${roomCode}/duel/+`);
+    client.subscribe(`nonsan-sb/${roomCode}/gun`);
+    client.subscribe(`nonsan-sb/${roomCode}/gift`);
+    client.subscribe(`nonsan-sb/${roomCode}/duel/+`);
+    client.subscribe(`nonsan-sb/${roomCode}/chat`);
     friendModal.classList.add('hidden');
     addFloat(player.x, player.y - 45, `🚀 ${roomCode === 'public-plaza' ? '공개 광장' : roomCode} 합류!`, '#4ade80');
     updateUI();
@@ -1560,6 +1581,50 @@
     updateUI(); renderShop();
   };
 
+  let chatLogs = [];
+  let myChat = { text: '', ts: 0 };
+  function drawSpeechBubble(x, y, text) {
+    ctx.save();
+    ctx.font = 'bold 12px sans-serif';
+    const w = Math.min(200, ctx.measureText(text).width + 18);
+    ctx.fillStyle = 'rgba(255,255,255,0.94)';
+    ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 2;
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(x - w / 2, y - 22, w, 24, 10);
+    else ctx.rect(x - w / 2, y - 22, w, 24);
+    ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#0f172a'; ctx.textAlign = 'center';
+    ctx.fillText(text, x, y - 6, 184);
+    ctx.restore();
+  }
+  function pushChat(nick, text, pid) {
+    chatLogs.push({ nick, text, ts: Date.now() });
+    if (chatLogs.length > 4) chatLogs = chatLogs.slice(-4);
+    chatFeedEl.innerHTML = chatLogs.map((c) =>
+      `<div style="background:rgba(15,23,42,0.72);color:#fff;padding:3px 7px;border-radius:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"><b style="color:#fde047;">${c.nick.replace(/</g,'&lt;')}</b>: ${c.text.replace(/</g,'&lt;')}</div>`
+    ).join('');
+    if (pid === myId) { myChat = { text, ts: Date.now() }; }
+    else if (pid && others[pid]) { others[pid].chatText = text; others[pid].chatTs = Date.now(); }
+  }
+  function sendChatMsg() {
+    const t = (chatInp.value || '').trim();
+    if (!t) return;
+    chatInp.value = '';
+    chatBar.classList.add('hidden');
+    if (client && client.connected) {
+      client.publish(`nonsan-sb/${roomCode}/chat`, JSON.stringify({ id: myId, nick: myNick, text: t, ts: Date.now() }));
+    } else {
+      pushChat(myNick, t, myId);
+    }
+  }
+  chatBtn.onclick = () => {
+    chatBar.classList.toggle('hidden');
+    if (!chatBar.classList.contains('hidden')) setTimeout(() => chatInp.focus(), 50);
+  };
+  chatCloseBtn.onclick = () => chatBar.classList.add('hidden');
+  chatSendBtn.onclick = sendChatMsg;
+  chatInp.addEventListener('keydown', (e) => { if (e.key === 'Enter') sendChatMsg(); });
+
   duelBtn.onclick = () => startDuel();
   exitDuelBtn.onclick = exitDuel;
 
@@ -1600,9 +1665,10 @@
       clearTimeout(fallbackTimer);
       client.subscribe(`nonsan-sb/${roomCode}/pos/+`);
       client.subscribe(`nonsan-sb/${roomCode}/hit/${myId}`);
-            client.subscribe(`nonsan-sb/${roomCode}/gun`);
+      client.subscribe(`nonsan-sb/${roomCode}/gun`);
       client.subscribe(`nonsan-sb/${roomCode}/gift`);
       client.subscribe(`nonsan-sb/${roomCode}/duel/+`);
+      client.subscribe(`nonsan-sb/${roomCode}/chat`);
       friends.forEach((fn) => client.subscribe(`nonsan-sb/presence/${encodeURIComponent(fn)}`));
       startGame();
     });
@@ -1624,7 +1690,9 @@
           } else if (data.winnerNick) {
             addFloat(player.x, player.y - 60, `🔫 ${data.winnerNick}님에게 딸기 권총 지급! (1분)`, '#93c5fd');
           }
-                } else if (topic.includes('/gift')) {
+                } else if (topic.includes('/chat')) {
+          if (data.text) pushChat(data.nick || '플레이어', data.text, data.id);
+        } else if (topic.includes('/gift')) {
           if (data.to === myNick && data.item) {
             player.bag.push(data.item);
             addFloat(player.x, player.y - 55, `🎁 ${data.from}님이 [${data.item.name}] 선물!`, '#4ade80');
