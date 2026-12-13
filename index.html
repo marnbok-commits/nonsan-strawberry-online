@@ -133,6 +133,7 @@
       <button class="up-btn" id="upBtn">⚡ <span id="upCost">50</span></button>
       <button class="up-btn base-btn" id="baseBtn">🏡+ <span id="baseCost">250</span></button>
       <button class="icon-btn" id="duelBtn" style="background:linear-gradient(135deg, #ef4444, #b91c1c);font-weight:800;">🌉 다리 결투</button>
+      <button class="icon-btn" id="exitDuelBtn" style="display:none;background:linear-gradient(135deg, #334155, #0f172a);font-weight:800;">🚪 나가기</button>
       <button class="icon-btn" id="friendBtn">👥친구</button>
       <button class="icon-btn" id="flipBtn">방향↩️</button>
     </div>
@@ -194,6 +195,7 @@
   const joyKnob = document.getElementById('joyKnob');
   const flipBtn = document.getElementById('flipBtn');
   const duelBtn = document.getElementById('duelBtn');
+  const exitDuelBtn = document.getElementById('exitDuelBtn');
   const friendBtn = document.getElementById('friendBtn');
   const friendModal = document.getElementById('friendModal');
   const friendInp = document.getElementById('friendInp');
@@ -269,7 +271,8 @@
   let others = {};
   let holdingSteal = false, stealProg = 0, nearTarget = null;
   let guards = [], spawns = [], floats = [], sparks = [], missiles = [], bullets = [], telegraphs = [];
-  let duel = { active: false, winner: null, endTimer: 0, myHp: 3, oppHp: 3, myCd: 0, oppCd: 0, bullets: [], oppNick: '라이벌', savedX: 0, savedY: 0 };
+  let duel = { active: false, winner: null, endTimer: 0, myHp: 3, oppHp: 3, myCd: 0, oppCd: 0, bullets: [], oppNick: '라이벌', savedX: 0, savedY: 0, myTeam: 'yellow', oppY: 200, syncT: 0 };
+  let duelCooldown = 0;
   let pistolPickup = { active: true, x: 2320, y: 350, respawn: 0 };
   let joy = { active: false, dx: 0, dy: 0, id: null };
 
@@ -474,12 +477,20 @@
     }));
   }
 
+  function exitDuel() {
+    if (!duel.active) return;
+    duel.active = false;
+    duelCooldown = 3.5;
+    player.x = duel.savedX; player.y = duel.savedY;
+    duelBtn.style.display = 'inline-block';
+    exitDuelBtn.style.display = 'none';
+  }
+
   function stepDuel(dt) {
     if (duel.winner) {
       duel.endTimer -= dt;
       if (duel.endTimer <= 0) {
-        duel.active = false;
-        player.x = duel.savedX; player.y = duel.savedY;
+        exitDuel();
       }
       floats = floats.filter((f) => { f.y -= 30 * dt; f.life -= dt; return f.life > 0; });
       sparks = sparks.filter((s) => { s.x += s.vx * dt; s.y += s.vy * dt; s.life -= dt; return s.life > 0; });
@@ -497,30 +508,42 @@
       player.walk += dt * 14;
     } else player.walk = 0;
 
+    // 실시간 위치 동기화
+    duel.syncT += dt;
+    if (client && client.connected && duel.syncT >= 0.06) {
+      duel.syncT = 0;
+      client.publish(`nonsan-sb/${roomCode}/duel/pos`, JSON.stringify({ from: myNick, y: player.y }));
+    }
+
     // AI opponent fallback if no real other player
     const hasOther = Object.keys(others).length > 0;
-    let oppY = H * 0.5 + Math.sin(performance.now() / 320) * (bBot - bTop) * 0.35;
-    if (!hasOther && duel.oppCd <= 0) {
-      duel.oppCd = 1.2 + Math.random() * 0.8;
-      duel.bullets.push({ x: W - 140, y: oppY - 24, vx: -520, vy: 0, fromMe: false });
+    if (!hasOther) {
+      duel.oppY = H * 0.5 + Math.sin(performance.now() / 320) * (bBot - bTop) * 0.35;
+      if (duel.oppCd <= 0) {
+        duel.oppCd = 1.2 + Math.random() * 0.8;
+        duel.bullets.push({ x: W - 140, y: duel.oppY - 24, vx: -520, vy: 0, fromMe: false });
+      }
     }
+    const oppY = duel.oppY || H * 0.5;
 
     duel.bullets = duel.bullets.filter((b) => {
       b.x += b.vx * dt; b.y += b.vy * dt;
       if (b.fromMe) {
-        // checks hit on opponent
         if (Math.hypot(b.x - (W - 140), b.y - (oppY - 24)) < 36) {
           addSparks(W - 140, oppY - 24, '#ff4d6d');
           duel.oppHp -= 1;
           if (duel.oppHp <= 0) {
             duel.winner = myNick; duel.endTimer = 2.8;
-            player.money += 1000;
-            addFloat(W * 0.5, H * 0.25, `🏆 ${myNick} 승리!! 최고 보물 쟁탈 성공!`, '#fde047');
+            if (!hasOther) {
+              player.money += 1000;
+              addFloat(W * 0.5, H * 0.25, `🏆 ${myNick} 승리!! (+1,000원 보너스)`, '#fde047');
+            } else {
+              addFloat(W * 0.5, H * 0.25, `🏆 ${myNick} 승리!! 상대 보물 획득 중!`, '#fde047');
+            }
           }
           return false;
         }
       } else {
-        // opponent bullet checks hit on me
         if (Math.hypot(b.x - player.x, b.y - (player.y - 24)) < 32) {
           addSparks(player.x, player.y - 24, '#ff4d6d');
           duel.myHp -= 1;
@@ -529,6 +552,9 @@
             if (player.base.length > 0) {
               player.base.sort((a, b) => b.inc - a.inc);
               const lost = player.base.shift();
+              if (client && client.connected) {
+                client.publish(`nonsan-sb/${roomCode}/duel/loot`, JSON.stringify({ to: duel.oppNick, item: lost }));
+              }
               addFloat(W * 0.5, H * 0.25, `😭 패배... [${lost.name}]을(를) 뺏겼습니다!`, '#ef4444');
             } else {
               addFloat(W * 0.5, H * 0.25, `😭 패배!`, '#ef4444');
@@ -563,14 +589,24 @@
     ctx.strokeStyle = '#fde047'; ctx.lineWidth = 4; ctx.setLineDash([8, 8]);
     ctx.beginPath(); ctx.moveTo(W * 0.5, bTop); ctx.lineTo(W * 0.5, bTop + bH); ctx.stroke(); ctx.setLineDash([]);
 
+    const oppY = duel.oppY || H * 0.5;
+    const myYel = duel.myTeam === 'yellow';
+    ctx.fillStyle = myYel ? 'rgba(250, 204, 21, 0.38)' : 'rgba(34, 197, 94, 0.38)';
+    ctx.strokeStyle = myYel ? '#facc15' : '#22c55e'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.ellipse(player.x, player.y + 4, 34, 14, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+    ctx.fillStyle = !myYel ? 'rgba(250, 204, 21, 0.38)' : 'rgba(34, 197, 94, 0.38)';
+    ctx.strokeStyle = !myYel ? '#facc15' : '#22c55e';
+    ctx.beginPath(); ctx.ellipse(W - 140, oppY + 4, 34, 14, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
     drawSprite(imgs[myChar], player.x, player.y, 76, player.dir, Math.abs(Math.sin(player.walk)) * 5);
-    const oppY = H * 0.5 + Math.sin(performance.now() / 320) * (bH - 20) * 0.4;
     drawSprite(imgs[myChar === 'blue' ? 'mint' : 'blue'], W - 140, oppY, 76, -1, 0);
 
-    ctx.font = 'bold 16px sans-serif'; ctx.textAlign = 'center';
-    ctx.fillStyle = '#fff';
-    ctx.fillText('❤️'.repeat(Math.max(0, duel.myHp)), player.x, player.y - 72);
-    ctx.fillText('❤️'.repeat(Math.max(0, duel.oppHp)), W - 140, oppY - 72);
+    ctx.font = 'bold 15px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillStyle = myYel ? '#fde047' : '#86efac';
+    ctx.fillText((myYel ? '💛 노랑팀 ' : '💚 초록팀 ') + '❤️'.repeat(Math.max(0, duel.myHp)), player.x, player.y - 72);
+    ctx.fillStyle = !myYel ? '#fde047' : '#86efac';
+    ctx.fillText((!myYel ? '💛 노랑팀 ' : '💚 초록팀 ') + '❤️'.repeat(Math.max(0, duel.oppHp)), W - 140, oppY - 72);
 
     duel.bullets.forEach((b) => {
       ctx.fillStyle = '#ff4d6d'; ctx.beginPath(); ctx.arc(b.x, b.y, 10, 0, Math.PI * 2); ctx.fill();
@@ -620,7 +656,8 @@
     if (player.pistolCd > 0) player.pistolCd = Math.max(0, player.pistolCd - dt);
 
     // 초록색 결투 텔레포트 발판
-    if (!duel.active && Math.hypot(player.x - 350, player.y - 350) < 42) {
+    if (duelCooldown > 0) duelCooldown = Math.max(0, duelCooldown - dt);
+    if (!duel.active && duelCooldown <= 0 && Math.hypot(player.x - 350, player.y - 350) < 38) {
       startDuel();
     }
 
@@ -1104,15 +1141,20 @@
     duel.savedX = player.x; duel.savedY = player.y;
     duel.active = true; duel.winner = null; duel.endTimer = 0;
     duel.myHp = 3; duel.oppHp = 3; duel.myCd = 0; duel.oppCd = 0; duel.bullets = [];
+    duel.myTeam = oppName ? 'green' : 'yellow';
+    duel.oppY = H * 0.5;
     const otherNicks = Object.values(others).map((o) => o.nick).filter(Boolean);
     duel.oppNick = oppName || (otherNicks.length > 0 ? otherNicks[0] : '도전자');
+    duelBtn.style.display = 'none';
+    exitDuelBtn.style.display = 'inline-block';
     player.x = 140; player.y = H * 0.5; player.dir = 1;
     if (client && client.connected && !oppName) {
       client.publish(`nonsan-sb/${roomCode}/duel/req`, JSON.stringify({ from: myNick }));
     }
-    addFloat(W * 0.5, H * 0.32, `🌉 [${myNick} vs ${duel.oppNick}] 딸기 다리 결투 시작!`, '#fde047');
+    addFloat(W * 0.5, H * 0.32, `🌉 💛노랑팀 vs 💚초록팀 결투 시작!`, '#fde047');
   }
   duelBtn.onclick = () => startDuel();
+  exitDuelBtn.onclick = exitDuel;
 
   friendBtn.onclick = () => { renderFriends(); friendModal.classList.remove('hidden'); };
   closeFriendBtn.onclick = () => friendModal.classList.add('hidden');
@@ -1161,9 +1203,22 @@
           if (data.from !== myNick && !duel.active) {
             startDuel(data.from);
           }
+        } else if (topic.includes('/duel/pos')) {
+          if (data.from !== myNick && duel.active) {
+            duel.oppY = data.y;
+          }
         } else if (topic.includes('/duel/shot')) {
           if (data.from !== myNick && duel.active) {
             duel.bullets.push({ x: W - 140, y: data.y - 24, vx: -520, vy: 0, fromMe: false });
+          }
+        } else if (topic.includes('/duel/loot')) {
+          if (data.to === myNick && data.item) {
+            if (player.base.length < player.maxSlots) player.base.push(data.item);
+            else {
+              player.base.sort((a, b) => a.inc - b.inc);
+              if (data.item.inc > player.base[0].inc) player.base[0] = data.item;
+            }
+            addFloat(player.x, player.y - 50, `🎁 쟁탈 성공! [${data.item.name}] 기지에 추가!`, '#4ade80');
           }
         } else if (topic.includes('/hit/')) {
           if (!isSafeZone(player.x)) {
