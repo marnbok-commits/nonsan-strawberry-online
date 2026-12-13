@@ -132,6 +132,7 @@
     <div class="top-right">
       <button class="up-btn" id="upBtn">⚡ <span id="upCost">50</span></button>
       <button class="up-btn base-btn" id="baseBtn">🏡+ <span id="baseCost">250</span></button>
+      <button class="icon-btn" id="customBtn" style="background:linear-gradient(135deg, #ec4899, #8b5cf6);font-weight:800;">🎨꾸미기</button>
       <button class="icon-btn" id="bagBtn" style="background:linear-gradient(135deg, #f59e0b, #d97706);font-weight:800;">🎒가방(<span id="bagCount">0</span>)</button>
       <button class="icon-btn" id="shopBtn" style="display:none;background:linear-gradient(135deg, #10b981, #047857);font-weight:800;">🏪 상점 열기</button>
       <button class="icon-btn" id="duelBtn" style="background:linear-gradient(135deg, #ef4444, #b91c1c);font-weight:800;">🌉 다리 결투</button>
@@ -161,11 +162,27 @@
       <input class="inp" id="roomInp" placeholder="방 코드" maxlength="12" value="nonsan1" style="display:none;" />
     </div>
     <div class="char-pick" id="charPick">
-      <button class="char-opt sel" data-char="blue"><img src="hero_blue.png" />파란 곰</button>
-      <button class="char-opt" data-char="mint"><img src="hero.png" />민트 곰</button>
+      <button class="char-opt" data-animal="duck">🦆 오리</button>
+      <button class="char-opt sel" data-animal="bear">🐻 곰</button>
+      <button class="char-opt" data-animal="rabbit">🐰 토끼</button>
+      <button class="char-opt" data-animal="dog">🐶 강아지</button>
+      <button class="char-opt" data-animal="cat">🐱 고양이</button>
     </div>
     <button class="m-btn" id="joinBtn">온라인 방 입장!</button>
-    <div class="err" id="errEl">공개 광장에선 모르는 사람과도 실시간으로 만나요!</div>
+    <div class="err" id="errEl">입장 후 🎨꾸미기에서 옷 색(17종)과 속도 조절도 가능해요!</div>
+  </div>
+
+  <div class="modal hidden" id="customModal">
+    <h2>🎨 캐릭터 꾸미기 · 속도 조절</h2>
+    <div style="display:flex;align-items:center;gap:10px;background:rgba(255,255,255,0.1);padding:8px 14px;border-radius:12px;">
+      <span style="font-size:13px;font-weight:700;">⚡ 내 속도:</span>
+      <button class="icon-btn" id="spdDownBtn" style="padding:4px 10px;font-size:14px;">➖</button>
+      <span id="spdValEl" style="font-size:14px;font-weight:800;color:#fde047;">Lv.1 / 최대 1</span>
+      <button class="icon-btn" id="spdUpBtn" style="padding:4px 10px;font-size:14px;">➕</button>
+    </div>
+    <div id="animalPick" style="display:flex;gap:6px;flex-wrap:wrap;justify-content:center;max-width:460px;"></div>
+    <div id="colorPick" style="display:flex;gap:5px;flex-wrap:wrap;justify-content:center;max-width:480px;"></div>
+    <button class="icon-btn" id="closeCustomBtn" style="padding:8px 20px;font-size:14px;">완료</button>
   </div>
 
   <div class="modal hidden" id="bagModal">
@@ -213,6 +230,14 @@
   const flipBtn = document.getElementById('flipBtn');
   const duelBtn = document.getElementById('duelBtn');
   const exitDuelBtn = document.getElementById('exitDuelBtn');
+  const customBtn = document.getElementById('customBtn');
+  const customModal = document.getElementById('customModal');
+  const spdDownBtn = document.getElementById('spdDownBtn');
+  const spdUpBtn = document.getElementById('spdUpBtn');
+  const spdValEl = document.getElementById('spdValEl');
+  const animalPickEl = document.getElementById('animalPick');
+  const colorPickEl = document.getElementById('colorPick');
+  const closeCustomBtn = document.getElementById('closeCustomBtn');
   const bagBtn = document.getElementById('bagBtn');
   const bagCountEl = document.getElementById('bagCount');
   const bagModal = document.getElementById('bagModal');
@@ -235,7 +260,33 @@
   const joinBtn = document.getElementById('joinBtn');
   const errEl = document.getElementById('errEl');
 
-  let myChar = 'blue', roomType = 'public';
+  let myAnimal = 'bear', myOutfit = '#2563eb', roomType = 'public';
+  const ANIMALS = [
+    { id: 'duck', label: '🦆 오리' },
+    { id: 'bear', label: '🐻 곰' },
+    { id: 'rabbit', label: '🐰 토끼' },
+    { id: 'dog', label: '🐶 강아지' },
+    { id: 'cat', label: '🐱 고양이' }
+  ];
+  const OUTFIT_COLORS = [
+    { name: '연핑크', val: '#fbcfe8' },
+    { name: '핑크', val: '#f472b6' },
+    { name: '보라', val: '#9333ea' },
+    { name: '연보라', val: '#d8b4fe' },
+    { name: '하늘', val: '#7dd3fc' },
+    { name: '파랑', val: '#2563eb' },
+    { name: '남색', val: '#1e3a8a' },
+    { name: '빨강', val: '#ef4444' },
+    { name: '노랑', val: '#facc15' },
+    { name: '초록', val: '#16a34a' },
+    { name: '연두', val: '#a3e635' },
+    { name: '주황', val: '#f97316' },
+    { name: '갈색', val: '#92400e' },
+    { name: '검정', val: '#18181b' },
+    { name: '하양', val: '#f8fafc' },
+    { name: '회색', val: '#9ca3af' },
+    { name: '무지개색', val: 'rainbow' }
+  ];
   document.querySelectorAll('#roomTypePick .char-opt').forEach((btn) => {
     btn.onclick = () => {
       document.querySelectorAll('#roomTypePick .char-opt').forEach((b) => b.classList.remove('sel'));
@@ -248,7 +299,7 @@
     btn.onclick = () => {
       document.querySelectorAll('#charPick .char-opt').forEach((b) => b.classList.remove('sel'));
       btn.classList.add('sel');
-      myChar = btn.dataset.char;
+      myAnimal = btn.dataset.animal;
     };
   });
 
@@ -294,7 +345,7 @@
   let roomCode = 'nonsan1', myNick = '아빠', client = null;
   let running = false, lastTs = 0, secAccum = 0, syncAccum = 0;
   let cam = { x: 0, y: 160 };
-  let player = { x: 200, y: 350, dir: 1, carrying: null, stun: 0, batCd: 0, swing: 0, pistolTime: 0, pistolCd: 0, walk: 0, money: 0, spdLv: 1, maxSlots: 6, base: [], bag: [] };
+  let player = { x: 200, y: 350, dir: 1, carrying: null, stun: 0, batCd: 0, swing: 0, pistolTime: 0, pistolCd: 0, walk: 0, money: 0, spdLv: 1, activeSpdLv: 1, maxSlots: 6, base: [], bag: [] };
   let others = {};
   let holdingSteal = false, stealProg = 0, nearTarget = null;
   let guards = [], spawns = [], floats = [], sparks = [], missiles = [], bullets = [], telegraphs = [];
@@ -453,7 +504,7 @@
   upBtn.addEventListener('click', () => {
     const c = upCost();
     if (player.money < c) return;
-    player.money -= c; player.spdLv += 1;
+    player.money -= c; player.spdLv += 1; player.activeSpdLv = player.spdLv;
     addSparks(player.x, player.y, '#4ade80');
     addFloat(player.x, player.y - 40, `⚡ 속도 Lv.${player.spdLv} UP!`, '#4ade80');
     updateUI();
@@ -471,7 +522,7 @@
 
   function updateUI() {
     moneyEl.textContent = `💰 ${fmt(player.money)}원`;
-    incEl.textContent = `+${fmt(totalInc())}/초 · ⚡Lv.${player.spdLv} · 🏡${player.base.length}/${player.maxSlots}`;
+    incEl.textContent = `+${fmt(totalInc())}/초 · ⚡Lv.${player.activeSpdLv}/${player.spdLv} · 🏡${player.base.length}/${player.maxSlots}`;
     const c = upCost();
     upCostEl.textContent = `${fmt(c)}`;
     upBtn.disabled = player.money < c;
@@ -496,7 +547,7 @@
     if (!client || !client.connected) return;
     const now = Date.now();
     client.publish(`nonsan-sb/${roomCode}/pos/${myId}`, JSON.stringify({
-      nick: myNick, char: myChar,
+      nick: myNick, animal: myAnimal, outfit: myOutfit,
       x: Math.round(player.x), y: Math.round(player.y), dir: player.dir,
       carrying: player.carrying ? player.carrying.img : null,
       ts: now
@@ -628,8 +679,8 @@
     ctx.strokeStyle = !myYel ? '#facc15' : '#22c55e';
     ctx.beginPath(); ctx.ellipse(W - 140, oppY + 4, 34, 14, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
 
-    drawSprite(imgs[myChar], player.x, player.y, 76, player.dir, Math.abs(Math.sin(player.walk)) * 5);
-    drawSprite(imgs[myChar === 'blue' ? 'mint' : 'blue'], W - 140, oppY, 76, -1, 0);
+    drawCustomChar(myAnimal, myOutfit, player.x, player.y, 76, player.dir, Math.abs(Math.sin(player.walk)) * 5);
+    drawCustomChar('bear', '#22c55e', W - 140, oppY, 76, -1, 0);
 
     ctx.font = 'bold 15px sans-serif'; ctx.textAlign = 'center';
     ctx.fillStyle = myYel ? '#fde047' : '#86efac';
@@ -690,7 +741,7 @@
       startDuel();
     }
 
-    const baseSpd = 185 + (player.spdLv - 1) * 34;
+    const baseSpd = 185 + ((player.activeSpdLv || player.spdLv) - 1) * 34;
     const carryMult = player.carrying ? Math.max(0.45, 1 - player.carrying.weight) : 1;
     if (player.stun <= 0 && joy.active && !holdingSteal) {
       player.x = Math.max(36, Math.min(WORLD_W - 36, player.x + joy.dx * baseSpd * carryMult * dt));
@@ -877,6 +928,83 @@
     ctx.restore();
   }
 
+  function drawCustomChar(animal, outfit, x, y, size, dir = 1, bob = 0) {
+    ctx.save();
+    ctx.translate(x, y - bob);
+    ctx.scale(dir, 1);
+    const s = size / 72;
+    ctx.scale(s, s);
+
+    // 옷 색 (무지개 애니메이션 지원)
+    let fillCol = outfit || '#2563eb';
+    if (fillCol === 'rainbow') {
+      const g = ctx.createLinearGradient(-18, -36, 18, 2);
+      const t = (performance.now() / 16) % 360;
+      g.addColorStop(0, `hsl(${t}, 90%, 60%)`);
+      g.addColorStop(0.5, `hsl(${(t + 120) % 360}, 90%, 60%)`);
+      g.addColorStop(1, `hsl(${(t + 240) % 360}, 90%, 60%)`);
+      fillCol = g;
+    }
+
+    // 몸통 (후드티)
+    ctx.fillStyle = fillCol;
+    ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 2.4;
+    ctx.beginPath(); ctx.roundRect(-16, -24, 32, 26, 10); ctx.fill(); ctx.stroke();
+    // 후드 끈
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.moveTo(-4, -20); ctx.lineTo(-4, -10); ctx.moveTo(4, -20); ctx.lineTo(4, -10); ctx.stroke();
+
+    const headCol = { duck: '#fef9c3', bear: '#d97706', rabbit: '#fff1f2', dog: '#fde68a', cat: '#ffedd5' }[animal] || '#fde68a';
+    ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 2.4;
+
+    // 귀
+    if (animal === 'bear') {
+      ctx.fillStyle = headCol;
+      ctx.beginPath(); ctx.arc(-13, -52, 7, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.arc(13, -52, 7, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    } else if (animal === 'rabbit') {
+      ctx.fillStyle = headCol;
+      ctx.beginPath(); ctx.ellipse(-9, -62, 5.5, 14, -0.15, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(9, -62, 5.5, 14, 0.15, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#fda4af';
+      ctx.beginPath(); ctx.ellipse(-9, -62, 2.6, 9, -0.15, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(9, -62, 2.6, 9, 0.15, 0, Math.PI * 2); ctx.fill();
+    } else if (animal === 'dog') {
+      ctx.fillStyle = '#92400e';
+      ctx.beginPath(); ctx.ellipse(-18, -38, 6, 12, 0.35, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(18, -38, 6, 12, -0.35, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    } else if (animal === 'cat') {
+      ctx.fillStyle = headCol;
+      ctx.beginPath(); ctx.moveTo(-16, -44); ctx.lineTo(-13, -60); ctx.lineTo(-3, -49); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(16, -44); ctx.lineTo(13, -60); ctx.lineTo(3, -49); ctx.closePath(); ctx.fill(); ctx.stroke();
+    }
+
+    // 머리
+    ctx.fillStyle = headCol;
+    ctx.beginPath(); ctx.arc(0, -38, 17, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+    // 눈
+    ctx.fillStyle = '#0f172a';
+    ctx.beginPath(); ctx.arc(-5, -40, 2.4, 0, Math.PI * 2); ctx.arc(7, -40, 2.4, 0, Math.PI * 2); ctx.fill();
+
+    // 코 / 부리 / 수염
+    if (animal === 'duck') {
+      ctx.fillStyle = '#f97316';
+      ctx.beginPath(); ctx.ellipse(4, -34, 8, 4.2, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    } else {
+      ctx.fillStyle = animal === 'rabbit' ? '#f43f5e' : '#1e293b';
+      ctx.beginPath(); ctx.arc(2, -35, 3, 0, Math.PI * 2); ctx.fill();
+      if (animal === 'cat') {
+        ctx.strokeStyle = '#64748b'; ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(-14, -36); ctx.lineTo(-7, -35); ctx.moveTo(-14, -32); ctx.lineTo(-7, -33);
+        ctx.moveTo(15, -36); ctx.lineTo(9, -35); ctx.moveTo(15, -32); ctx.lineTo(9, -33);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+
   function drawItem(imgKey, x, y, size, bob = 0) {
     if (imgKey === 'cupcake') drawCupcake(x, y, size, bob);
     else if (imgKey.startsWith('milk_')) drawMilkBottle(x, y, size, imgKey, bob);
@@ -1027,7 +1155,7 @@
         const o = d.data;
         ctx.fillStyle = 'rgba(0,0,0,0.25)';
         ctx.beginPath(); ctx.ellipse(o.x, o.y + 4, 24, 10, 0, 0, Math.PI * 2); ctx.fill();
-        drawSprite(imgs[o.char === 'mint' ? 'mint' : 'blue'], o.x, o.y, 70, o.dir || 1, 0);
+        drawCustomChar(o.animal || 'bear', o.outfit || '#60a5fa', o.x, o.y, 70, o.dir || 1, 0);
         if (o.carrying) drawItem(o.carrying, o.x, o.y - 54, 42);
         ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'center';
         ctx.fillStyle = '#fde047'; ctx.strokeStyle = 'rgba(0,0,0,0.75)'; ctx.lineWidth = 3;
@@ -1040,7 +1168,7 @@
         }
         ctx.fillStyle = 'rgba(0,0,0,0.28)';
         ctx.beginPath(); ctx.ellipse(player.x, player.y + 4, 24, 10, 0, 0, Math.PI * 2); ctx.fill();
-        drawSprite(imgs[myChar], player.x, player.y, 72, player.dir, bob);
+        drawCustomChar(myAnimal, myOutfit, player.x, player.y, 72, player.dir, bob);
         if (player.carrying) drawItem(player.carrying.img, player.x, player.y - 54 - bob, 44);
         ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'center';
         ctx.fillStyle = '#4ade80'; ctx.strokeStyle = 'rgba(0,0,0,0.75)'; ctx.lineWidth = 3;
@@ -1273,6 +1401,38 @@
       });
     }
   }
+  function renderCustom() {
+    spdValEl.textContent = `Lv.${player.activeSpdLv} / 최대 ${player.spdLv}`;
+    animalPickEl.innerHTML = '';
+    ANIMALS.forEach((a) => {
+      const b = document.createElement('button');
+      b.className = 'char-opt' + (myAnimal === a.id ? ' sel' : '');
+      b.style.cssText = 'padding:6px 10px;font-size:12px;';
+      b.textContent = a.label;
+      b.onclick = () => { myAnimal = a.id; renderCustom(); };
+      animalPickEl.appendChild(b);
+    });
+    colorPickEl.innerHTML = '';
+    OUTFIT_COLORS.forEach((c) => {
+      const b = document.createElement('button');
+      const isSel = myOutfit === c.val;
+      b.style.cssText = `border:2px solid ${isSel ? '#fde047' : 'rgba(255,255,255,0.25)'};border-radius:10px;padding:4px 8px;font-size:11px;font-weight:700;cursor:pointer;color:${c.val === '#f8fafc' || c.val === '#facc15' || c.val === '#fbcfe8' || c.val === '#a3e635' || c.val === '#7dd3fc' ? '#0f172a' : '#fff'};background:${c.val === 'rainbow' ? 'linear-gradient(90deg,#ef4444,#facc15,#22c55e,#3b82f6,#a855f7)' : c.val};`;
+      b.textContent = c.name;
+      b.onclick = () => { myOutfit = c.val; renderCustom(); };
+      colorPickEl.appendChild(b);
+    });
+  }
+  spdDownBtn.onclick = () => {
+    player.activeSpdLv = Math.max(1, (player.activeSpdLv || 1) - 1);
+    updateUI(); renderCustom();
+  };
+  spdUpBtn.onclick = () => {
+    player.activeSpdLv = Math.min(player.spdLv, (player.activeSpdLv || 1) + 1);
+    updateUI(); renderCustom();
+  };
+  customBtn.onclick = () => { renderCustom(); customModal.classList.remove('hidden'); };
+  closeCustomBtn.onclick = () => customModal.classList.add('hidden');
+
   bagBtn.onclick = () => { renderBag(); bagModal.classList.remove('hidden'); };
   closeBagBtn.onclick = () => bagModal.classList.add('hidden');
 
