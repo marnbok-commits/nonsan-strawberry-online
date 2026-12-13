@@ -158,9 +158,13 @@
       <button class="char-opt" data-rtype="private">🔒 비밀 방 (코드 입력)</button>
     </div>
     <div class="form-row">
-      <input class="inp" id="nickInp" placeholder="내 닉네임" maxlength="8" value="아빠" />
+      <input class="inp" id="nickInp" placeholder="표시 이름 (7일 고정)" maxlength="8" value="아빠" />
       <button class="icon-btn" id="lockNickBtn" style="padding:7px 10px;font-size:12px;">🔓 7일 고정</button>
       <input class="inp" id="roomInp" placeholder="방 코드" maxlength="12" value="nonsan1" style="display:none;" />
+    </div>
+    <div class="form-row">
+      <input class="inp" id="lifeInp" placeholder="평생 고정 이름 (고유 ID)" maxlength="12" />
+      <button class="icon-btn" id="lockLifeBtn" style="padding:7px 10px;font-size:12px;">🪪 평생 고정</button>
     </div>
     <div class="char-pick" id="charPick">
       <button class="char-opt" data-animal="duck">🦆 오리</button>
@@ -202,12 +206,13 @@
   </div>
 
   <div class="modal hidden" id="friendModal">
-    <h2>👥 친구 · 서버 합류</h2>
+    <h2>👥 친구 검색 · 서버 합류</h2>
     <div class="form-row">
-      <input class="inp" id="friendInp" placeholder="친구 닉네임" maxlength="8" />
-      <button class="up-btn" id="addFriendBtn" style="padding:10px 14px;font-size:14px;">+ 친구 추가</button>
+      <input class="inp" id="friendInp" placeholder="평생 고정 이름 검색" maxlength="12" />
+      <button class="up-btn" id="addFriendBtn" style="padding:10px 14px;font-size:14px;">🔍 검색·추가</button>
     </div>
-    <div id="friendList" style="width:100%;max-width:340px;max-height:170px;overflow-y:auto;display:flex;flex-direction:column;gap:6px;"></div>
+    <div id="friendSearchRes" style="width:100%;max-width:340px;font-size:12px;color:#fde047;"></div>
+    <div id="friendList" style="width:100%;max-width:340px;max-height:150px;overflow-y:auto;display:flex;flex-direction:column;gap:6px;"></div>
     <button class="icon-btn" id="closeFriendBtn" style="padding:8px 18px;font-size:14px;">닫기</button>
   </div>
 </div>
@@ -258,6 +263,9 @@
   const modal = document.getElementById('modal');
   const nickInp = document.getElementById('nickInp');
   const lockNickBtn = document.getElementById('lockNickBtn');
+  const lifeInp = document.getElementById('lifeInp');
+  const lockLifeBtn = document.getElementById('lockLifeBtn');
+  const friendSearchRes = document.getElementById('friendSearchRes');
   const roomInp = document.getElementById('roomInp');
   const joinBtn = document.getElementById('joinBtn');
   const errEl = document.getElementById('errEl');
@@ -344,6 +352,29 @@
   flipBtn.addEventListener('click', () => { rotMode = rotMode === 'ccw' ? 'cw' : 'ccw'; resize(); });
 
   const myId = 'p_' + Math.random().toString(36).slice(2, 9);
+  let myLifetimeId = localStorage.getItem('ns_lifetime_id') || '';
+  function refreshLifeLock() {
+    if (myLifetimeId) {
+      lifeInp.value = myLifetimeId;
+      lifeInp.disabled = true;
+      lockLifeBtn.textContent = '🔒 평생 고정됨';
+      lockLifeBtn.style.background = 'linear-gradient(135deg,#7c3aed,#5b21b6)';
+    }
+  }
+  refreshLifeLock();
+  lockLifeBtn.onclick = () => {
+    if (myLifetimeId) {
+      errEl.textContent = `🪪 평생 고정 이름 '${myLifetimeId}'은(는) 변경할 수 없어요!`;
+      return;
+    }
+    const id = (lifeInp.value || '').trim();
+    if (!id) { errEl.textContent = '평생 고정할 이름을 먼저 입력해 주세요!'; return; }
+    myLifetimeId = id;
+    localStorage.setItem('ns_lifetime_id', id);
+    refreshLifeLock();
+    errEl.textContent = `🪪 평생 고정 이름 '${id}' 설정 완료! 친구가 이 이름으로 검색할 수 있어요.`;
+  };
+
   let roomCode = 'nonsan1', myNick = localStorage.getItem('ns_nick') || '아빠', client = null;
   function refreshNickLock() {
     const until = Number(localStorage.getItem('ns_nick_lock_until') || '0');
@@ -580,14 +611,19 @@
     if (!client || !client.connected) return;
     const now = Date.now();
     client.publish(`nonsan-sb/${roomCode}/pos/${myId}`, JSON.stringify({
-      nick: myNick, animal: myAnimal, outfit: myOutfit,
+      nick: myNick, lifetimeId: myLifetimeId, animal: myAnimal, outfit: myOutfit,
       x: Math.round(player.x), y: Math.round(player.y), dir: player.dir,
       carrying: player.carrying ? player.carrying.img : null,
       ts: now
     }));
     client.publish(`nonsan-sb/presence/${encodeURIComponent(myNick)}`, JSON.stringify({
-      nick: myNick, room: roomCode, ts: now
+      nick: myNick, lifetimeId: myLifetimeId, room: roomCode, ts: now
     }));
+    if (myLifetimeId) {
+      client.publish(`nonsan-sb/presence/${encodeURIComponent(myLifetimeId)}`, JSON.stringify({
+        nick: myNick, lifetimeId: myLifetimeId, key: myLifetimeId, room: roomCode, ts: now
+      }));
+    }
   }
 
   function exitDuel() {
@@ -1515,9 +1551,21 @@
   closeFriendBtn.onclick = () => friendModal.classList.add('hidden');
   addFriendBtn.onclick = () => {
     const fn = (friendInp.value || '').trim();
-    if (!fn || friends.includes(fn)) return;
-    friends.push(fn); saveFriends(); friendInp.value = '';
+    if (!fn) return;
+    if (!friends.includes(fn)) {
+      friends.push(fn); saveFriends();
+    }
     if (client && client.connected) client.subscribe(`nonsan-sb/presence/${encodeURIComponent(fn)}`);
+    const hitRoom = Object.values(others).find((o) => o.lifetimeId === fn || o.nick === fn);
+    if (hitRoom) {
+      friendRooms[fn] = { room: roomCode, ts: Date.now() };
+      friendSearchRes.textContent = `🟢 '${fn}'님 현재 같은 방 접속 중! 친구 목록에 추가했어요.`;
+    } else if (friendRooms[fn] && Date.now() - friendRooms[fn].ts < 12000) {
+      friendSearchRes.textContent = `🟢 '${fn}'님 온라인(${friendRooms[fn].room})! 친구 목록에 추가했어요.`;
+    } else {
+      friendSearchRes.textContent = `🔍 '${fn}'님 검색·추가 완료! 접속 중이면 바로 합류 버튼이 떠요.`;
+    }
+    friendInp.value = '';
     renderFriends();
   };
 
@@ -1546,7 +1594,8 @@
       try {
         const data = JSON.parse(msg.toString());
         if (topic.includes('/presence/')) {
-          friendRooms[data.nick] = { room: data.room, ts: Date.now() };
+          const pKey = data.key || data.nick;
+          friendRooms[pKey] = { room: data.room, nick: data.nick, ts: Date.now() };
           if (!friendModal.classList.contains('hidden')) renderFriends();
         } else if (topic.includes('/pos/')) {
           const pid = topic.split('/').pop();
