@@ -143,7 +143,12 @@
       <button class="icon-btn" id="flipBtn">방향↩️</button>
     </div>
   </div>
-  <div id="chatFeed" style="position:fixed;top:52px;left:12px;z-index:18;width:240px;max-width:52vw;display:flex;flex-direction:column;gap:3px;pointer-events:none;font-size:11px;"></div>
+  <div id="chatBox" style="position:fixed;top:52px;left:12px;z-index:18;width:240px;max-width:52vw;display:flex;flex-direction:column;gap:4px;">
+    <div style="display:flex;align-items:center;gap:4px;">
+      <button class="icon-btn" id="chatToggleBtn" style="padding:3px 8px;font-size:11px;background:rgba(15,23,42,0.78);pointer-events:auto;">💬 채팅 접기 ▲</button>
+    </div>
+    <div id="chatFeed" style="display:flex;flex-direction:column;gap:3px;pointer-events:none;font-size:11px;"></div>
+  </div>
   <div id="chatBar" class="hidden" style="position:fixed;top:52px;left:50%;transform:translateX(-50%);z-index:35;display:flex;gap:6px;background:rgba(15,23,42,0.92);padding:6px 8px;border-radius:12px;border:1px solid rgba(255,255,255,0.2);">
     <input class="inp" id="chatInp" placeholder="채팅 입력..." maxlength="40" style="width:170px;padding:6px 10px;font-size:13px;" />
     <button class="up-btn" id="chatSendBtn" style="padding:6px 12px;font-size:13px;">전송</button>
@@ -153,6 +158,7 @@
   <div class="hud-btns">
     <div class="joy-pad" id="joyPad"><div class="joy-knob" id="joyKnob"></div></div>
     <div class="right-btns">
+      <button class="bat-btn" id="jumpBtn" style="background:linear-gradient(135deg, #22c55e, #15803d);">🦘<br>점프</button>
       <button class="gun-btn off" id="gunBtn">🔫<br>권총</button>
       <button class="bat-btn" id="batBtn">🏏<br>방망이</button>
       <button class="steal-btn off" id="stealBtn">🍓<br>꾹훔치기</button>
@@ -264,7 +270,9 @@
   const closeShopBtn = document.getElementById('closeShopBtn');
   const friendBtn = document.getElementById('friendBtn');
   const chatBtn = document.getElementById('chatBtn');
+  const chatToggleBtn = document.getElementById('chatToggleBtn');
   const chatFeedEl = document.getElementById('chatFeed');
+  const jumpBtn = document.getElementById('jumpBtn');
   const chatBar = document.getElementById('chatBar');
   const chatInp = document.getElementById('chatInp');
   const chatSendBtn = document.getElementById('chatSendBtn');
@@ -425,7 +433,7 @@
   };
   let running = false, lastTs = 0, secAccum = 0, syncAccum = 0;
   let cam = { x: 0, y: 160 };
-  let player = { x: 200, y: 350, dir: 1, carrying: null, stun: 0, batCd: 0, swing: 0, pistolTime: 0, pistolCd: 0, walk: 0, money: 0, spdLv: 1, activeSpdLv: 1, maxSlots: 6, base: [], bag: [] };
+  let player = { x: 200, y: 350, z: 0, vz: 0, dir: 1, carrying: null, stun: 0, batCd: 0, swing: 0, pistolTime: 0, pistolCd: 0, walk: 0, money: 0, spdLv: 1, activeSpdLv: 1, maxSlots: 6, base: [], bag: [] };
   let others = {};
   let holdingSteal = false, stealProg = 0, nearTarget = null;
   let guards = [], spawns = [], floats = [], sparks = [], missiles = [], bullets = [], telegraphs = [];
@@ -650,7 +658,7 @@
     const now = Date.now();
     client.publish(`nonsan-sb/${roomCode}/pos/${myId}`, JSON.stringify({
       nick: myNick, lifetimeId: myLifetimeId, animal: myAnimal, outfit: myOutfit,
-      x: Math.round(player.x), y: Math.round(player.y), dir: player.dir,
+      x: Math.round(player.x), y: Math.round(player.y), z: Math.round(player.z || 0), dir: player.dir,
       carrying: player.carrying ? player.carrying.img : null,
       ts: now
     }));
@@ -929,6 +937,11 @@
         addFloat(player.x, player.y - 45, '🚨 수호자에게 잡혔다!', '#ef4444');
       }
     });
+
+    if (player.z > 0 || player.vz !== 0) {
+      player.z = Math.max(0, player.z + player.vz * dt);
+      player.vz = player.z > 0 ? player.vz - 980 * dt : 0;
+    }
 
     // 1시간마다 랜덤 플레이어 1명에게 딸기 권총 지급 (1분 뒤 소멸)
     gunGrantTimer -= dt;
@@ -1262,31 +1275,33 @@
         ctx.fillText(gState, g.x, g.y - (g.isBoss ? 86 : 68));
       } else if (d.kind === 'other') {
         const o = d.data;
+        const oz = o.z || 0;
         ctx.fillStyle = 'rgba(0,0,0,0.25)';
-        ctx.beginPath(); ctx.ellipse(o.x, o.y + 4, 24, 10, 0, 0, Math.PI * 2); ctx.fill();
-        drawCustomChar(o.animal || 'bear', o.outfit || '#60a5fa', o.x, o.y, 70, o.dir || 1, 0);
-        if (o.carrying) drawItem(o.carrying, o.x, o.y - 54, 42);
+        ctx.beginPath(); ctx.ellipse(o.x, o.y + 4, Math.max(12, 24 - oz * 0.15), 10, 0, 0, Math.PI * 2); ctx.fill();
+        drawCustomChar(o.animal || 'bear', o.outfit || '#60a5fa', o.x, o.y - oz, 70, o.dir || 1, 0);
+        if (o.carrying) drawItem(o.carrying, o.x, o.y - 54 - oz, 42);
         ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'center';
         ctx.fillStyle = '#fde047'; ctx.strokeStyle = 'rgba(0,0,0,0.75)'; ctx.lineWidth = 3;
-        ctx.strokeText(o.nick, o.x, o.y - 72); ctx.fillText(o.nick, o.x, o.y - 72);
+        ctx.strokeText(o.nick, o.x, o.y - 72 - oz); ctx.fillText(o.nick, o.x, o.y - 72 - oz);
         if (o.chatText && Date.now() - (o.chatTs || 0) < 4500) {
-          drawSpeechBubble(o.x, o.y - 96, o.chatText);
+          drawSpeechBubble(o.x, o.y - 96 - oz, o.chatText);
         }
       } else {
         const bob = Math.abs(Math.sin(player.walk)) * 6;
+        const pz = player.z || 0;
         if (player.swing > 0) {
           ctx.strokeStyle = 'rgba(250, 204, 21, 0.85)'; ctx.lineWidth = 6;
-          ctx.beginPath(); ctx.arc(player.x, player.y - 24, 64, 0, Math.PI * 2); ctx.stroke();
+          ctx.beginPath(); ctx.arc(player.x, player.y - 24 - pz, 64, 0, Math.PI * 2); ctx.stroke();
         }
         ctx.fillStyle = 'rgba(0,0,0,0.28)';
-        ctx.beginPath(); ctx.ellipse(player.x, player.y + 4, 24, 10, 0, 0, Math.PI * 2); ctx.fill();
-        drawCustomChar(myAnimal, myOutfit, player.x, player.y, 72, player.dir, bob);
-        if (player.carrying) drawItem(player.carrying.img, player.x, player.y - 54 - bob, 44);
+        ctx.beginPath(); ctx.ellipse(player.x, player.y + 4, Math.max(12, 24 - pz * 0.15), 10, 0, 0, Math.PI * 2); ctx.fill();
+        drawCustomChar(myAnimal, myOutfit, player.x, player.y - pz, 72, player.dir, bob);
+        if (player.carrying) drawItem(player.carrying.img, player.x, player.y - 54 - bob - pz, 44);
         ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'center';
         ctx.fillStyle = '#4ade80'; ctx.strokeStyle = 'rgba(0,0,0,0.75)'; ctx.lineWidth = 3;
-        ctx.strokeText(myNick, player.x, player.y - 72 - bob); ctx.fillText(myNick, player.x, player.y - 72 - bob);
+        ctx.strokeText(myNick, player.x, player.y - 72 - bob - pz); ctx.fillText(myNick, player.x, player.y - 72 - bob - pz);
         if (myChat.text && Date.now() - myChat.ts < 4500) {
-          drawSpeechBubble(player.x, player.y - 96 - bob, myChat.text);
+          drawSpeechBubble(player.x, player.y - 96 - bob - pz, myChat.text);
         }
         if (holdingSteal && stealProg > 0) {
           ctx.strokeStyle = 'rgba(0,0,0,0.3)'; ctx.lineWidth = 6;
@@ -1618,10 +1633,29 @@
       pushChat(myNick, t, myId);
     }
   }
+  let chatOpen = true;
+  function setChatOpen(open) {
+    chatOpen = open;
+    chatFeedEl.style.display = chatOpen ? 'flex' : 'none';
+    chatToggleBtn.textContent = chatOpen ? '💬 채팅 접기 ▲' : '💬 채팅 펴기 ▼';
+    if (!chatOpen) chatBar.classList.add('hidden');
+  }
+  chatToggleBtn.onclick = () => setChatOpen(!chatOpen);
   chatBtn.onclick = () => {
+    if (!chatOpen) setChatOpen(true);
     chatBar.classList.toggle('hidden');
     if (!chatBar.classList.contains('hidden')) setTimeout(() => chatInp.focus(), 50);
   };
+  function doJump() {
+    if (!running || duel.active || player.stun > 0) return;
+    if ((player.z || 0) <= 0) { player.vz = 340; }
+  }
+  jumpBtn.addEventListener('pointerdown', (e) => { e.stopPropagation(); doJump(); });
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'Space' && document.activeElement !== chatInp && document.activeElement !== nickInp && document.activeElement !== lifeInp && document.activeElement !== friendInp) {
+      e.preventDefault(); doJump();
+    }
+  });
   chatCloseBtn.onclick = () => chatBar.classList.add('hidden');
   chatSendBtn.onclick = sendChatMsg;
   chatInp.addEventListener('keydown', (e) => { if (e.key === 'Enter') sendChatMsg(); });
