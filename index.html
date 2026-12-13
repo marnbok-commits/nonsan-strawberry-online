@@ -159,6 +159,7 @@
     </div>
     <div class="form-row">
       <input class="inp" id="nickInp" placeholder="내 닉네임" maxlength="8" value="아빠" />
+      <button class="icon-btn" id="lockNickBtn" style="padding:7px 10px;font-size:12px;">🔓 7일 고정</button>
       <input class="inp" id="roomInp" placeholder="방 코드" maxlength="12" value="nonsan1" style="display:none;" />
     </div>
     <div class="char-pick" id="charPick">
@@ -256,6 +257,7 @@
   const closeFriendBtn = document.getElementById('closeFriendBtn');
   const modal = document.getElementById('modal');
   const nickInp = document.getElementById('nickInp');
+  const lockNickBtn = document.getElementById('lockNickBtn');
   const roomInp = document.getElementById('roomInp');
   const joinBtn = document.getElementById('joinBtn');
   const errEl = document.getElementById('errEl');
@@ -342,7 +344,38 @@
   flipBtn.addEventListener('click', () => { rotMode = rotMode === 'ccw' ? 'cw' : 'ccw'; resize(); });
 
   const myId = 'p_' + Math.random().toString(36).slice(2, 9);
-  let roomCode = 'nonsan1', myNick = '아빠', client = null;
+  let roomCode = 'nonsan1', myNick = localStorage.getItem('ns_nick') || '아빠', client = null;
+  function refreshNickLock() {
+    const until = Number(localStorage.getItem('ns_nick_lock_until') || '0');
+    const saved = localStorage.getItem('ns_nick');
+    if (saved) nickInp.value = saved;
+    if (until > Date.now()) {
+      const days = Math.max(1, Math.ceil((until - Date.now()) / 86400000));
+      nickInp.disabled = true;
+      lockNickBtn.textContent = `🔒 ${days}일 고정중`;
+      lockNickBtn.style.background = 'linear-gradient(135deg,#059669,#047857)';
+    } else {
+      nickInp.disabled = false;
+      lockNickBtn.textContent = '🔓 7일 고정';
+      lockNickBtn.style.background = '';
+    }
+  }
+  refreshNickLock();
+  lockNickBtn.onclick = () => {
+    const until = Number(localStorage.getItem('ns_nick_lock_until') || '0');
+    if (until > Date.now()) {
+      const days = Math.max(1, Math.ceil((until - Date.now()) / 86400000));
+      errEl.textContent = `🔒 닉네임 일주일 고정 중이에요! (${days}일 남음)`;
+      return;
+    }
+    const nm = (nickInp.value || '아빠').trim();
+    if (!nm) return;
+    localStorage.setItem('ns_nick', nm);
+    localStorage.setItem('ns_nick_lock_until', String(Date.now() + 7 * 86400000));
+    myNick = nm;
+    refreshNickLock();
+    errEl.textContent = `🔒 '${nm}' 이름이 7일 동안 고정됐어요!`;
+  };
   let running = false, lastTs = 0, secAccum = 0, syncAccum = 0;
   let cam = { x: 0, y: 160 };
   let player = { x: 200, y: 350, dir: 1, carrying: null, stun: 0, batCd: 0, swing: 0, pistolTime: 0, pistolCd: 0, walk: 0, money: 0, spdLv: 1, activeSpdLv: 1, maxSlots: 6, base: [], bag: [] };
@@ -1490,6 +1523,7 @@
 
   joinBtn.onclick = async () => {
     myNick = (nickInp.value || '플레이어').trim();
+    localStorage.setItem('ns_nick', myNick);
     roomCode = roomType === 'public'
       ? 'public-plaza'
       : ((roomInp.value || 'nonsan1').trim().replace(/[^a-zA-Z0-9_-]/g, '') || 'nonsan1');
