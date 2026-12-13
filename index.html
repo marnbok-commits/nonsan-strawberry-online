@@ -4,7 +4,6 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
 <title>논산 딸기 훔치기 온라인</title>
-<script src="https://unpkg.com/mqtt@5.17.0/dist/mqtt.min.js"></script>
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
   html, body {
@@ -549,18 +548,42 @@
     ctx.restore();
   }
 
-  joinBtn.onclick = () => {
+  function loadMqtt() {
+    if (window.mqtt) return Promise.resolve(window.mqtt);
+    return new Promise((resolve, reject) => {
+      const s = document.createElement('script');
+      s.src = 'https://cdnjs.cloudflare.com/ajax/libs/mqtt/5.10.1/mqtt.min.js';
+      s.onload = () => resolve(window.mqtt);
+      s.onerror = reject;
+      document.head.appendChild(s);
+    });
+  }
+
+  function startGame() {
+    if (running) return;
+    modal.classList.add('hidden');
+    resize(); initLocalWorld();
+    running = true; lastTs = 0; requestAnimationFrame(step);
+  }
+
+  joinBtn.onclick = async () => {
     myNick = (nickInp.value || '플레이어').trim();
     roomCode = (roomInp.value || 'nonsan1').trim().replace(/[^a-zA-Z0-9_-]/g, '') || 'nonsan1';
     errEl.textContent = '실시간 서버 연결 중...';
+    try {
+      await loadMqtt();
+    } catch {
+      errEl.textContent = '네트워크 확인 후 다시 눌러 주세요.';
+      return;
+    }
 
-    client = mqtt.connect('wss://broker.hivemq.com:8884/mqtt', { clientId: 'ns_' + myId });
+    client = window.mqtt.connect('wss://broker.emqx.io:8084/mqtt', { clientId: 'ns_' + myId });
+    const fallbackTimer = setTimeout(startGame, 2500);
     client.on('connect', () => {
+      clearTimeout(fallbackTimer);
       client.subscribe(`nonsan-sb/${roomCode}/pos/+`);
       client.subscribe(`nonsan-sb/${roomCode}/hit/${myId}`);
-      modal.classList.add('hidden');
-      resize(); initLocalWorld();
-      running = true; lastTs = 0; requestAnimationFrame(step);
+      startGame();
     });
     client.on('message', (topic, msg) => {
       try {
