@@ -132,6 +132,7 @@
     <div class="top-right">
       <button class="up-btn" id="upBtn">⚡ <span id="upCost">50</span></button>
       <button class="up-btn base-btn" id="baseBtn">🏡+ <span id="baseCost">250</span></button>
+      <button class="icon-btn" id="duelBtn" style="background:linear-gradient(135deg, #ef4444, #b91c1c);font-weight:800;">🌉 다리 결투</button>
       <button class="icon-btn" id="friendBtn">👥친구</button>
       <button class="icon-btn" id="flipBtn">방향↩️</button>
     </div>
@@ -192,6 +193,7 @@
   const joyPad = document.getElementById('joyPad');
   const joyKnob = document.getElementById('joyKnob');
   const flipBtn = document.getElementById('flipBtn');
+  const duelBtn = document.getElementById('duelBtn');
   const friendBtn = document.getElementById('friendBtn');
   const friendModal = document.getElementById('friendModal');
   const friendInp = document.getElementById('friendInp');
@@ -226,7 +228,7 @@
     const im = new Image(); im.src = src; imgs[k] = im;
   });
 
-  const WORLD_W = 4240, WORLD_H = 700, SAFE_X = 420, MAX_SLOTS = 16;
+  const WORLD_W = 4720, WORLD_H = 700, SAFE_X = 420, MAX_SLOTS = 16;
   const ZONES = [
     { name: '🏡 안전 기지',           x0: 0,    x1: 420,  bg1: '#70e060', bg2: '#62d452', safe: true, home: true },
     { name: '🍓 설향 밭',             x0: 420,  x1: 820,  bg1: '#54cf48', bg2: '#48c23c', berry: '설향', img: 'berry', inc: 15, weight: 0.05, hold: 0.35, guardSpd: 0 },
@@ -239,7 +241,8 @@
     { name: '💚 에메랄드 딸기우유',     x0: 2820, x1: 3220, bg1: '#34d399', bg2: '#10b981', berry: '에메랄드 딸기우유', img: 'milk_emerald', inc: 6500, weight: 0.35, hold: 0.88, guardSpd: 280 },
     { name: '🛡️ 안전 쉼터 3',         x0: 3220, x1: 3420, bg1: '#86efac', bg2: '#6ee7b7', safe: true },
     { name: '🏆 금 딸기우유',          x0: 3420, x1: 3820, bg1: '#fbbf24', bg2: '#f59e0b', berry: '금 딸기우유', img: 'milk_gold', inc: 18000, weight: 0.40, hold: 0.95, guardSpd: 310 },
-    { name: '💎 다이아몬드 딸기우유',   x0: 3820, x1: 4240, bg1: '#67e8f9', bg2: '#22d3ee', berry: '다이아몬드 딸기우유', img: 'milk_diamond', inc: 50000, weight: 0.45, hold: 1.05, guardSpd: 340 }
+    { name: '💎 다이아몬드 딸기우유',   x0: 3820, x1: 4240, bg1: '#67e8f9', bg2: '#22d3ee', berry: '다이아몬드 딸기우유', img: 'milk_diamond', inc: 50000, weight: 0.45, hold: 1.05, guardSpd: 340 },
+    { name: '🧁 딸기 컵케잌 파티',     x0: 4240, x1: 4720, bg1: '#f472b6', bg2: '#ec4899', berry: '딸기 컵케잌', img: 'cupcake', inc: 150000, weight: 0.50, hold: 1.20, guardSpd: 370 }
   ];
 
   function isSafeZone(x) { return ZONES.some((z) => z.safe && x >= z.x0 && x <= z.x1); }
@@ -265,7 +268,8 @@
   let player = { x: 200, y: 350, dir: 1, carrying: null, stun: 0, batCd: 0, swing: 0, pistolTime: 0, pistolCd: 0, walk: 0, money: 0, spdLv: 1, maxSlots: 6, base: [] };
   let others = {};
   let holdingSteal = false, stealProg = 0, nearTarget = null;
-  let guards = [], spawns = [], floats = [], sparks = [], missiles = [], bullets = [];
+  let guards = [], spawns = [], floats = [], sparks = [], missiles = [], bullets = [], telegraphs = [];
+  let duel = { active: false, winner: null, endTimer: 0, myHp: 3, oppHp: 3, myCd: 0, oppCd: 0, bullets: [], oppNick: '라이벌', savedX: 0, savedY: 0 };
   let pistolPickup = { active: true, x: 2320, y: 350, respawn: 0 };
   let joy = { active: false, dx: 0, dy: 0, id: null };
 
@@ -289,11 +293,16 @@
     missiles = []; bullets = [];
     pistolPickup = { active: true, x: 2320, y: 350, respawn: 0 };
     guards = [];
+    missiles = []; bullets = []; telegraphs = [];
     ZONES.forEach((z, zi) => {
       if (z.guardSpd > 0) {
-        const isBoss = zi === ZONES.length - 1;
+        const isDiaBoss = z.img === 'milk_diamond';
+        const isCakeBoss = z.img === 'cupcake';
+        const isBoss = isDiaBoss || isCakeBoss;
         guards.push({
-          zoneIdx: zi, isBoss, shotCd: 2.0, x: (z.x0 + z.x1) * 0.5, y: WORLD_H * (zi % 2 === 0 ? 0.35 : 0.65),
+          zoneIdx: zi, isBoss, bossType: isDiaBoss ? 'diamond' : (isCakeBoss ? 'cupcake' : null),
+          shotCd: isDiaBoss ? 7.0 : (isCakeBoss ? 5.0 : 0),
+          x: (z.x0 + z.x1) * 0.5, y: WORLD_H * (zi % 2 === 0 ? 0.35 : 0.65),
           homeX: (z.x0 + z.x1) * 0.5, homeY: WORLD_H * 0.5, dir: -1, spd: z.guardSpd, stun: 0, awake: false, walk: 0
         });
       }
@@ -355,7 +364,17 @@
 
   batBtn.addEventListener('pointerdown', (e) => {
     e.stopPropagation();
-    if (!running || player.batCd > 0 || player.stun > 0) return;
+    if (!running) return;
+    if (duel.active) {
+      if (duel.winner || duel.myCd > 0) return;
+      duel.myCd = 0.7;
+      duel.bullets.push({ x: player.x + 24, y: player.y - 24, vx: 520, vy: 0, fromMe: true });
+      if (client && client.connected) {
+        client.publish(`nonsan-sb/${roomCode}/duel/shot`, JSON.stringify({ from: myNick, y: player.y }));
+      }
+      return;
+    }
+    if (player.batCd > 0 || player.stun > 0) return;
     player.batCd = 1.8; player.swing = 0.25;
     Object.entries(others).forEach(([oid, o]) => {
       if (!isSafeZone(o.x) && Math.hypot(o.x - player.x, o.y - player.y) < 95) {
@@ -374,7 +393,17 @@
 
   gunBtn.addEventListener('pointerdown', (e) => {
     e.stopPropagation();
-    if (!running || player.pistolTime <= 0 || player.pistolCd > 0 || player.stun > 0) return;
+    if (!running) return;
+    if (duel.active) {
+      if (duel.winner || duel.myCd > 0) return;
+      duel.myCd = 0.7;
+      duel.bullets.push({ x: player.x + 24, y: player.y - 24, vx: 520, vy: 0, fromMe: true });
+      if (client && client.connected) {
+        client.publish(`nonsan-sb/${roomCode}/duel/shot`, JSON.stringify({ from: myNick, y: player.y }));
+      }
+      return;
+    }
+    if (player.pistolTime <= 0 || player.pistolCd > 0 || player.stun > 0) return;
     player.pistolCd = 5.0;
     let vx = player.dir * 540, vy = 0;
     let bestD = 750, targetG = null;
@@ -445,11 +474,126 @@
     }));
   }
 
+  function stepDuel(dt) {
+    if (duel.winner) {
+      duel.endTimer -= dt;
+      if (duel.endTimer <= 0) {
+        duel.active = false;
+        player.x = duel.savedX; player.y = duel.savedY;
+      }
+      floats = floats.filter((f) => { f.y -= 30 * dt; f.life -= dt; return f.life > 0; });
+      sparks = sparks.filter((s) => { s.x += s.vx * dt; s.y += s.vy * dt; s.life -= dt; return s.life > 0; });
+      drawDuel();
+      return;
+    }
+    if (duel.myCd > 0) duel.myCd = Math.max(0, duel.myCd - dt);
+    if (duel.oppCd > 0) duel.oppCd = Math.max(0, duel.oppCd - dt);
+
+    const bTop = H * 0.28, bBot = H * 0.72;
+    if (joy.active) {
+      player.x = Math.max(70, Math.min(W * 0.46, player.x + joy.dx * 220 * dt));
+      player.y = Math.max(bTop + 24, Math.min(bBot - 16, player.y + joy.dy * 220 * dt));
+      if (Math.abs(joy.dx) > 0.1) player.dir = joy.dx >= 0 ? 1 : -1;
+      player.walk += dt * 14;
+    } else player.walk = 0;
+
+    // AI opponent fallback if no real other player
+    const hasOther = Object.keys(others).length > 0;
+    let oppY = H * 0.5 + Math.sin(performance.now() / 320) * (bBot - bTop) * 0.35;
+    if (!hasOther && duel.oppCd <= 0) {
+      duel.oppCd = 1.2 + Math.random() * 0.8;
+      duel.bullets.push({ x: W - 140, y: oppY - 24, vx: -520, vy: 0, fromMe: false });
+    }
+
+    duel.bullets = duel.bullets.filter((b) => {
+      b.x += b.vx * dt; b.y += b.vy * dt;
+      if (b.fromMe) {
+        // checks hit on opponent
+        if (Math.hypot(b.x - (W - 140), b.y - (oppY - 24)) < 36) {
+          addSparks(W - 140, oppY - 24, '#ff4d6d');
+          duel.oppHp -= 1;
+          if (duel.oppHp <= 0) {
+            duel.winner = myNick; duel.endTimer = 2.8;
+            player.money += 1000;
+            addFloat(W * 0.5, H * 0.25, `🏆 ${myNick} 승리!! 최고 보물 쟁탈 성공!`, '#fde047');
+          }
+          return false;
+        }
+      } else {
+        // opponent bullet checks hit on me
+        if (Math.hypot(b.x - player.x, b.y - (player.y - 24)) < 32) {
+          addSparks(player.x, player.y - 24, '#ff4d6d');
+          duel.myHp -= 1;
+          if (duel.myHp <= 0) {
+            duel.winner = duel.oppNick; duel.endTimer = 2.8;
+            if (player.base.length > 0) {
+              player.base.sort((a, b) => b.inc - a.inc);
+              const lost = player.base.shift();
+              addFloat(W * 0.5, H * 0.25, `😭 패배... [${lost.name}]을(를) 뺏겼습니다!`, '#ef4444');
+            } else {
+              addFloat(W * 0.5, H * 0.25, `😭 패배!`, '#ef4444');
+            }
+          }
+          return false;
+        }
+      }
+      return b.x > 0 && b.x < W;
+    });
+
+    floats = floats.filter((f) => { f.y -= 24 * dt; f.life -= dt; return f.life > 0; });
+    sparks = sparks.filter((s) => { s.x += s.vx * dt; s.y += s.vy * dt; s.life -= dt; return s.life > 0; });
+    gunBtn.classList.toggle('off', duel.myCd > 0);
+    drawDuel();
+  }
+
+  function drawDuel() {
+    ctx.clearRect(0, 0, W, H);
+    ctx.fillStyle = '#fbcfe8'; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#f472b6';
+    for (let x = 20; x < W; x += 90) {
+      ctx.beginPath(); ctx.arc(x + Math.sin(performance.now() / 400 + x) * 10, H * 0.15, 18, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(x - Math.sin(performance.now() / 400 + x) * 10, H * 0.85, 22, 0, Math.PI * 2); ctx.fill();
+    }
+    const bTop = H * 0.28, bH = H * 0.44;
+    ctx.fillStyle = '#92400e'; ctx.fillRect(40, bTop, W - 80, bH);
+    ctx.fillStyle = '#b45309';
+    for (let x = 48; x < W - 54; x += 28) ctx.fillRect(x, bTop + 6, 22, bH - 12);
+    ctx.fillStyle = '#ef4444';
+    ctx.fillRect(40, bTop - 6, W - 80, 8); ctx.fillRect(40, bTop + bH - 2, W - 80, 8);
+    ctx.strokeStyle = '#fde047'; ctx.lineWidth = 4; ctx.setLineDash([8, 8]);
+    ctx.beginPath(); ctx.moveTo(W * 0.5, bTop); ctx.lineTo(W * 0.5, bTop + bH); ctx.stroke(); ctx.setLineDash([]);
+
+    drawSprite(imgs[myChar], player.x, player.y, 76, player.dir, Math.abs(Math.sin(player.walk)) * 5);
+    const oppY = H * 0.5 + Math.sin(performance.now() / 320) * (bH - 20) * 0.4;
+    drawSprite(imgs[myChar === 'blue' ? 'mint' : 'blue'], W - 140, oppY, 76, -1, 0);
+
+    ctx.font = 'bold 16px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillStyle = '#fff';
+    ctx.fillText('❤️'.repeat(Math.max(0, duel.myHp)), player.x, player.y - 72);
+    ctx.fillText('❤️'.repeat(Math.max(0, duel.oppHp)), W - 140, oppY - 72);
+
+    duel.bullets.forEach((b) => {
+      ctx.fillStyle = '#ff4d6d'; ctx.beginPath(); ctx.arc(b.x, b.y, 10, 0, Math.PI * 2); ctx.fill();
+      ctx.font = '16px sans-serif'; ctx.fillText('🍓', b.x, b.y + 5);
+    });
+    sparks.forEach((s) => {
+      ctx.globalAlpha = Math.max(0, s.life * 2); ctx.fillStyle = s.color;
+      ctx.beginPath(); ctx.arc(s.x, s.y, 4, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1;
+    });
+    floats.forEach((f) => {
+      ctx.globalAlpha = Math.max(0, f.life); ctx.fillStyle = f.color;
+      ctx.strokeStyle = 'rgba(0,0,0,0.65)'; ctx.lineWidth = 3;
+      ctx.font = 'bold 18px sans-serif'; ctx.textAlign = 'center';
+      ctx.strokeText(f.text, f.x, f.y); ctx.fillText(f.text, f.x, f.y); ctx.globalAlpha = 1;
+    });
+  }
+
   function step(ts) {
     if (!running) return;
     if (!lastTs) lastTs = ts;
     const dt = Math.min(0.05, (ts - lastTs) / 1000);
     lastTs = ts;
+    if (duel.active) { stepDuel(dt); requestAnimationFrame(step); return; }
 
     secAccum += dt;
     if (secAccum >= 1) {
@@ -474,6 +618,11 @@
     if (player.swing > 0) player.swing = Math.max(0, player.swing - dt);
     if (player.pistolTime > 0) player.pistolTime = Math.max(0, player.pistolTime - dt);
     if (player.pistolCd > 0) player.pistolCd = Math.max(0, player.pistolCd - dt);
+
+    // 초록색 결투 텔레포트 발판
+    if (!duel.active && Math.hypot(player.x - 350, player.y - 350) < 42) {
+      startDuel();
+    }
 
     const baseSpd = 185 + (player.spdLv - 1) * 34;
     const carryMult = player.carrying ? Math.max(0.45, 1 - player.carrying.weight) : 1;
@@ -526,10 +675,14 @@
       if (g.stun > 0) { g.stun = Math.max(0, g.stun - dt); return; }
       if (g.isBoss) {
         g.shotCd = Math.max(0, g.shotCd - dt);
-        if (g.shotCd <= 0 && !isSafeZone(player.x) && Math.hypot(player.x - g.x, player.y - g.y) < 560) {
-          const len = Math.hypot(player.x - g.x, player.y - g.y) || 1;
-          missiles.push({ x: g.x, y: g.y - 26, vx: ((player.x - g.x) / len) * 280, vy: ((player.y - g.y) / len) * 280, life: 2.5 });
-          g.shotCd = 2.0;
+        if (g.shotCd <= 0 && !isSafeZone(player.x) && Math.hypot(player.x - g.x, player.y - g.y) < 580) {
+          if (g.bossType === 'diamond') {
+            telegraphs.push({ kind: 'missile', g, tx: player.x, ty: player.y, sx: g.x, sy: g.y - 26, timer: 0.9 });
+            g.shotCd = 7.0;
+          } else if (g.bossType === 'cupcake') {
+            telegraphs.push({ kind: 'rifle', g, tx: player.x, ty: player.y, sx: g.x, sy: g.y - 26, timer: 0.85 });
+            g.shotCd = 5.0;
+          }
         }
       }
       const chasing = g.awake && player.carrying && !isSafeZone(player.x);
@@ -589,6 +742,17 @@
       return !hit && b.life > 0;
     });
 
+    telegraphs = telegraphs.filter((t) => {
+      t.timer -= dt;
+      if (t.timer <= 0 && t.g.stun <= 0) {
+        const len = Math.hypot(t.tx - t.sx, t.ty - t.sy) || 1;
+        const sp = t.kind === 'rifle' ? 620 : 320;
+        missiles.push({ kind: t.kind, x: t.sx, y: t.sy, vx: ((t.tx - t.sx) / len) * sp, vy: ((t.ty - t.sy) / len) * sp, life: 2.4 });
+        return false;
+      }
+      return t.timer > 0 && t.g.stun <= 0;
+    });
+
     missiles = missiles.filter((m) => {
       m.x += m.vx * dt; m.y += m.vy * dt; m.life -= dt;
       if (isSafeZone(m.x)) return false;
@@ -600,7 +764,7 @@
           player.carrying = null;
         }
         player.x = 200;
-        addFloat(player.x, player.y - 45, '💥 딸기 미사일 명중!', '#ef4444');
+        addFloat(player.x, player.y - 45, m.kind === 'rifle' ? '💥 딸기 소총 명중!' : '💥 딸기 미사일 명중!', '#ef4444');
       }
       return !hit && m.life > 0;
     });
@@ -632,8 +796,24 @@
     ctx.restore();
   }
 
+  function drawCupcake(x, y, size, bob = 0) {
+    ctx.save();
+    ctx.translate(x, y - bob);
+    const s = size / 48; ctx.scale(s, s);
+    ctx.fillStyle = '#b45309';
+    ctx.beginPath(); ctx.moveTo(-16, 2); ctx.lineTo(-12, 18); ctx.lineTo(12, 18); ctx.lineTo(16, 2); ctx.closePath();
+    ctx.fill(); ctx.strokeStyle = '#78350f'; ctx.lineWidth = 1.5; ctx.stroke();
+    ctx.fillStyle = '#f472b6';
+    ctx.beginPath(); ctx.arc(0, -2, 18, Math.PI, 0); ctx.fill();
+    ctx.fillStyle = '#fbcfe8';
+    ctx.beginPath(); ctx.arc(-8, 0, 7, 0, Math.PI * 2); ctx.arc(0, -3, 8, 0, Math.PI * 2); ctx.arc(8, 0, 7, 0, Math.PI * 2); ctx.fill();
+    ctx.font = '16px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('🍓', 0, -14);
+    ctx.restore();
+  }
+
   function drawItem(imgKey, x, y, size, bob = 0) {
-    if (imgKey.startsWith('milk_')) drawMilkBottle(x, y, size, imgKey, bob);
+    if (imgKey === 'cupcake') drawCupcake(x, y, size, bob);
+    else if (imgKey.startsWith('milk_')) drawMilkBottle(x, y, size, imgKey, bob);
     else drawSprite(imgs[imgKey], x, y, size, 1, bob);
   }
 
@@ -650,7 +830,7 @@
 
     const tile = 64;
     ZONES.forEach((z) => {
-      if (z.berry && !z.img.startsWith('milk_')) {
+      if (z.berry && !z.img.startsWith('milk_') && z.img !== 'cupcake') {
         ctx.fillStyle = '#5c3a21';
         ctx.fillRect(z.x0, 0, z.x1 - z.x0, WORLD_H);
         for (let y = 44; y < WORLD_H - 28; y += 72) {
@@ -704,6 +884,19 @@
     ctx.fillRect(0, 0, WORLD_W, 18); ctx.fillRect(0, WORLD_H - 18, WORLD_W, 18);
     ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 8;
     ctx.beginPath(); ctx.moveTo(SAFE_X, 18); ctx.lineTo(SAFE_X, WORLD_H - 18); ctx.stroke();
+
+    // 기지 초록색 텔레포트 발판
+    const tBob = Math.sin(performance.now() / 280) * 4;
+    ctx.fillStyle = 'rgba(34, 197, 94, 0.35)';
+    ctx.beginPath(); ctx.arc(350, 350, 42 + tBob, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#22c55e'; ctx.strokeStyle = '#bbf7d0'; ctx.lineWidth = 3.5;
+    ctx.beginPath(); ctx.arc(350, 350, 32, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#15803d';
+    ctx.beginPath(); ctx.arc(350, 350, 16, 0, Math.PI * 2); ctx.fill();
+    ctx.font = 'bold 13px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillStyle = '#fef08a'; ctx.strokeStyle = 'rgba(0,0,0,0.7)'; ctx.lineWidth = 3;
+    ctx.strokeText('🌀 다리 결투장', 350, 305);
+    ctx.fillText('🌀 다리 결투장', 350, 305);
 
     // 기지 2층(위 8칸) / 1층(아래 8칸)
     ctx.fillStyle = player.maxSlots > 8 ? 'rgba(217, 119, 6, 0.28)' : 'rgba(0, 0, 0, 0.14)';
@@ -797,6 +990,24 @@
       ctx.fillText('딸기 권총 (1분)', pistolPickup.x, pistolPickup.y - 44 + bobG);
     }
 
+    // 보스 공격 빨간색 조준선 / 타겟원
+    telegraphs.forEach((t) => {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(239, 68, 68, 0.88)';
+      ctx.fillStyle = 'rgba(239, 68, 68, 0.25)';
+      if (t.kind === 'rifle') {
+        ctx.lineWidth = 4; ctx.setLineDash([10, 6]);
+        ctx.beginPath(); ctx.moveTo(t.sx, t.sy); ctx.lineTo(t.tx, t.ty); ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.beginPath(); ctx.arc(t.tx, t.ty, 18, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      } else {
+        ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(t.tx, t.ty, 36, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(t.tx - 20, t.ty); ctx.lineTo(t.tx + 20, t.ty);
+        ctx.moveTo(t.tx, t.ty - 20); ctx.lineTo(t.tx, t.ty + 20); ctx.stroke();
+      }
+      ctx.restore();
+    });
     bullets.forEach((b) => {
       ctx.fillStyle = '#38bdf8'; ctx.beginPath(); ctx.arc(b.x, b.y, 8, 0, Math.PI * 2); ctx.fill();
       ctx.font = '14px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('🍓', b.x, b.y + 5);
@@ -881,11 +1092,27 @@
     others = {};
     client.subscribe(`nonsan-sb/${roomCode}/pos/+`);
     client.subscribe(`nonsan-sb/${roomCode}/hit/${myId}`);
-    client.subscribe(`nonsan-sb/${roomCode}/gun`);
+          client.subscribe(`nonsan-sb/${roomCode}/gun`);
+      client.subscribe(`nonsan-sb/${roomCode}/duel/+`);
     friendModal.classList.add('hidden');
     addFloat(player.x, player.y - 45, `🚀 ${roomCode === 'public-plaza' ? '공개 광장' : roomCode} 합류!`, '#4ade80');
     updateUI();
   }
+
+    function startDuel(oppName = null) {
+    if (!running || duel.active) return;
+    duel.savedX = player.x; duel.savedY = player.y;
+    duel.active = true; duel.winner = null; duel.endTimer = 0;
+    duel.myHp = 3; duel.oppHp = 3; duel.myCd = 0; duel.oppCd = 0; duel.bullets = [];
+    const otherNicks = Object.values(others).map((o) => o.nick).filter(Boolean);
+    duel.oppNick = oppName || (otherNicks.length > 0 ? otherNicks[0] : '도전자');
+    player.x = 140; player.y = H * 0.5; player.dir = 1;
+    if (client && client.connected && !oppName) {
+      client.publish(`nonsan-sb/${roomCode}/duel/req`, JSON.stringify({ from: myNick }));
+    }
+    addFloat(W * 0.5, H * 0.32, `🌉 [${myNick} vs ${duel.oppNick}] 딸기 다리 결투 시작!`, '#fde047');
+  }
+  duelBtn.onclick = () => startDuel();
 
   friendBtn.onclick = () => { renderFriends(); friendModal.classList.remove('hidden'); };
   closeFriendBtn.onclick = () => friendModal.classList.add('hidden');
@@ -911,7 +1138,8 @@
       clearTimeout(fallbackTimer);
       client.subscribe(`nonsan-sb/${roomCode}/pos/+`);
       client.subscribe(`nonsan-sb/${roomCode}/hit/${myId}`);
-      client.subscribe(`nonsan-sb/${roomCode}/gun`);
+            client.subscribe(`nonsan-sb/${roomCode}/gun`);
+      client.subscribe(`nonsan-sb/${roomCode}/duel/+`);
       friends.forEach((fn) => client.subscribe(`nonsan-sb/presence/${encodeURIComponent(fn)}`));
       startGame();
     });
@@ -928,6 +1156,14 @@
           if (data.by !== myNick) {
             pistolPickup.active = false; pistolPickup.respawn = 1800;
             addFloat(player.x, player.y - 60, `🔫 ${data.by}님이 권총 획득!`, '#93c5fd');
+          }
+                } else if (topic.includes('/duel/req')) {
+          if (data.from !== myNick && !duel.active) {
+            startDuel(data.from);
+          }
+        } else if (topic.includes('/duel/shot')) {
+          if (data.from !== myNick && duel.active) {
+            duel.bullets.push({ x: W - 140, y: data.y - 24, vx: -520, vy: 0, fromMe: false });
           }
         } else if (topic.includes('/hit/')) {
           if (!isSafeZone(player.x)) {
