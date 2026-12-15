@@ -507,6 +507,7 @@
   const BLOCK_STAND = 18;    // 블럭 위에 섰을 때 발밑 높이
   const BLOCK_RISE = 24;     // 블럭 윗면이 솟아 보이는 높이(그리기용)
   const BLOCK_WALL_H = 70;   // 🧱 벽 높이 — 점프 최고점(약 59px)보다 높아서 밟고 넘을 수 없음
+  const JUMP_CAP = 62;       // 점프 상승 한도(프레임 렉이 생겨도 이 높이를 넘지 않음)
   const BLOCK_WALL_RISE = 62;// 🧱 벽을 그릴 때 솟는 높이
   const STEP_UP = 6;         // 이 정도 높이차는 그냥 걸어 올라감
   const ADMIN_CODE = 'aipooh';
@@ -1043,21 +1044,13 @@
   const dbgEl = document.createElement('div');
   dbgEl.style.cssText = 'position:fixed;left:8px;top:56px;z-index:99;background:rgba(0,0,0,0.8);color:#4ade80;font:12px monospace;padding:4px 6px;border-radius:6px;white-space:pre;pointer-events:none;';
   document.body.appendChild(dbgEl);
-  function twState() {
-    const probeX = player.x + (tw.dx || 1) * 26, probeY = player.y + tw.dy * 26;
-    return {
-      x: Math.round(player.x), y: Math.round(player.y), z: Math.round(player.z || 0),
-      sup: supportHeightAt(player.x, player.y), fly: !!player.flying,
-      right: wallBlockedAt(player.x + 26, player.y, player.z || 0) ? 'BLOCK' : 'free',
-      rightWallKind: (function () { const b = blockAt(Math.floor((player.x + 26) / BTILE), Math.floor(player.y / BTILE)); return b ? b.kind + '(h' + BLOCK_KINDS[b.kind].h + ')' : '-'; })(),
-      mapW: mapWallBlockedAt(probeX, probeY) ? 'BLOCK' : 'free',
-      removed: removedWalls.size, blocks: blocks.length
-    };
-  }
+  window.__tw = { maxZ: 0 };
   setInterval(() => {
     if (running && (tw.dx || tw.dy)) movePlayer(tw.dx * 185 * 0.033, tw.dy * 185 * 0.033);
-    const s = twState();
-    dbgEl.textContent = `x=${s.x} y=${s.y} z=${s.z} sup=${s.sup} fly=${s.fly}\n오른쪽: ${s.right} ${s.rightWallKind}\n맵벽앞: ${s.mapW} 허문칸=${s.removed} 블럭=${s.blocks}\ntw dx=${tw.dx} dy=${tw.dy}`;
+    if (running && duel.active) { tw.dx = 0; tw.dy = 0; }
+    window.__tw.maxZ = Math.max(window.__tw.maxZ, player.z || 0);
+    const bR = blockAt(Math.floor((player.x + 26) / BTILE), Math.floor(player.y / BTILE));
+    dbgEl.textContent = `x=${Math.round(player.x)} y=${Math.round(player.y)} z=${Math.round(player.z || 0)} maxZ=${Math.round(window.__tw.maxZ)} sup=${supportHeightAt(player.x, player.y)} fly=${!!player.flying}\n오른쪽: ${wallBlockedAt(player.x + 26, player.y, player.z || 0) ? 'BLOCK' : 'free'} ${bR ? bR.kind : '-'}\n맵벽앞: ${mapWallBlockedAt(player.x + (tw.dx || 1) * 26, player.y + tw.dy * 26) ? 'BLOCK' : 'free'} 허문칸=${removedWalls.size} 블럭=${blocks.length} duel=${duel.active}\ntw dx=${tw.dx} dy=${tw.dy}`;
   }, 33);
   window.addEventListener('keydown', (e) => {
     const k = e.key.toLowerCase();
@@ -1065,7 +1058,8 @@
     else if (k === 'n') tw.dx = tw.dx === -1 ? 0 : -1;
     else if (k === 'k') tw.dy = tw.dy === -1 ? 0 : -1;
     else if (k === 'j') tw.dy = tw.dy === 1 ? 0 : 1;
-    else if (k === 'v') tw.dx = 0, tw.dy = 0;
+    else if (k === 'v') { tw.dx = 0; tw.dy = 0; }
+    else if (k === 'r') { window.__tw.maxZ = 0; }
   });
 
   loadBlocks();
@@ -1578,6 +1572,7 @@
       player.z = player.z + player.vz * dt;
       player.vz -= 980 * dt;
       if (player.z <= supH) { player.z = supH; player.vz = 0; }
+      if (player.z - supH > JUMP_CAP) { player.z = supH + JUMP_CAP; if (player.vz > 0) player.vz = 0; }   // 렉 프레임에도 점프 높이를 일정하게
     } else {
       player.z = supH; player.vz = 0;
     }
