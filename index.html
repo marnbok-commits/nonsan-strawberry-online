@@ -638,7 +638,8 @@
 
   function publishBlocks(payload) {
     if (!client || !client.connected) return;
-    client.publish(`nonsan-sb/${roomCode}/blocks`, JSON.stringify(Object.assign({ from: myId }, payload)));
+    // 블럭은 QoS 1로 보내 유실을 줄인다(공개 브로커가 지원)
+    client.publish(`nonsan-sb/${roomCode}/blocks`, JSON.stringify(Object.assign({ from: myId }, payload)), { qos: 1 });
   }
   function placeBlock(gx, gy, kind, broadcast = true) {
     if (!BLOCK_KINDS[kind]) return false;
