@@ -693,7 +693,7 @@
   }
   function quickPlace() {
     const kind = buildKind === 'eraser' ? 'wood' : buildKind;
-    const gx = Math.floor((player.x + player.dir * BTILE * 0.85) / BTILE);
+    const gx = Math.floor(player.x / BTILE) + player.dir;
     const gy = Math.floor(player.y / BTILE);
     if (blockAt(gx, gy)) { addFloat(player.x, player.y - 50, '앞에 이미 블럭이 있어요', '#fde047'); return; }
     if (placeBlock(gx, gy, kind)) addFloat(player.x, player.y - 50, '🪵 바로 설치!', '#fbbf24');
@@ -810,7 +810,7 @@
   function drawWings(x, y, size, t) {
     const s = size / 70, flap = Math.sin(t * 12) * 0.35;
     ctx.save();
-    ctx.translate(x, y - 26 * s * 70 / 70);
+    ctx.translate(x, y - 26);
     ctx.scale(s, s);
     ctx.globalAlpha = 0.95;
     [[-1, '#e0f2fe'], [1, '#e0f2fe']].forEach(([dir, col]) => {
@@ -1695,7 +1695,7 @@
         .forEach((b) => drawBlockCell(b.gx, b.gy, b.kind));
     }
     if (isAdmin && buildMode && !duel.active) {
-      drawBuildGhost(Math.floor((player.x + player.dir * BTILE * 0.85) / BTILE), Math.floor(player.y / BTILE));
+      drawBuildGhost(Math.floor(player.x / BTILE) + player.dir, Math.floor(player.y / BTILE));
     }
     spawns.forEach((s) => drawables.push({ kind: 'berry', y: s.y, x: s.x, data: s }));
     guards.forEach((g) => drawables.push({ kind: 'guard', y: g.y, x: g.x, data: g }));
