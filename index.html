@@ -89,6 +89,27 @@
   }
   .steal-btn.off { opacity: 0.35; filter: grayscale(0.6); }
   .steal-btn.holding { transform: scale(0.92); }
+  .build-btn {
+    pointer-events: auto; width: 64px; height: 64px; border-radius: 50%;
+    border: 3px solid #fff; background: linear-gradient(135deg, #b45309, #78350f);
+    color: #fff; font-weight: 800; font-size: 11px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer;
+  }
+  .build-btn.on { background: linear-gradient(135deg, #22c55e, #15803d); box-shadow: 0 0 0 4px rgba(74,222,128,0.5); }
+  .build-bar {
+    position: absolute; left: 50%; transform: translateX(-50%); bottom: 116px; z-index: 22;
+    display: none; gap: 6px; align-items: center;
+    background: rgba(15,23,42,0.93); border: 1.5px solid rgba(255,255,255,0.3); border-radius: 14px;
+    padding: 7px 9px; max-width: 94vw; overflow-x: auto;
+  }
+  .build-bar.show { display: flex; }
+  .bk {
+    border: 2px solid rgba(255,255,255,0.25); border-radius: 10px; padding: 6px 9px;
+    background: rgba(255,255,255,0.1); color: #fff; font-size: 11px; font-weight: 800;
+    white-space: nowrap; cursor: pointer;
+  }
+  .bk.sel { border-color: #4ade80; background: rgba(74,222,128,0.3); }
+  .bk.danger { background: rgba(239,68,68,0.28); border-color: rgba(239,68,68,0.65); }
 
   .modal {
     position: absolute; inset: 0; background: rgba(14, 18, 22, 0.90);
@@ -158,11 +179,24 @@
   <div class="hud-btns">
     <div class="joy-pad" id="joyPad"><div class="joy-knob" id="joyKnob"></div></div>
     <div class="right-btns">
+      <button class="build-btn" id="flyBtn" style="display:none;">🪽<br>날기</button>
+      <button class="build-btn" id="buildBtn" style="display:none;">🪵<br>블럭</button>
       <button class="bat-btn" id="jumpBtn" style="background:linear-gradient(135deg, #22c55e, #15803d);">🦘<br>점프</button>
       <button class="gun-btn off" id="gunBtn">🔫<br>권총</button>
       <button class="bat-btn" id="batBtn">🏏<br>방망이</button>
       <button class="steal-btn off" id="stealBtn">🍓<br>꾹훔치기</button>
     </div>
+  </div>
+
+  <div class="build-bar" id="buildBar">
+    <span style="font-size:11px;font-weight:800;color:#fde047;white-space:nowrap;">🪵 설치</span>
+    <button class="bk sel" data-kind="wood">🪵 나무</button>
+    <button class="bk" data-kind="stone">🪨 돌</button>
+    <button class="bk" data-kind="fence">🍓 울타리</button>
+    <button class="bk" data-kind="eraser">🗑️ 지우개</button>
+    <button class="bk" id="buildQuickBtn">🪵 바로설치</button>
+    <button class="bk danger" id="buildClearBtn">❌ 전체삭제</button>
+    <button class="bk" id="buildCloseBtn">✕</button>
   </div>
 
   <div class="modal" id="modal">
@@ -188,7 +222,19 @@
       <button class="char-opt" data-animal="cat">🐱 고양이</button>
     </div>
     <button class="m-btn" id="joinBtn">온라인 방 입장!</button>
+    <button class="icon-btn" id="adminCodeBtn" style="padding:6px 12px;font-size:11px;opacity:0.9;background:linear-gradient(135deg,#92400e,#451a03);">🔑 제작자</button>
     <div class="err" id="errEl">입장 후 🎨꾸미기에서 옷 색(17종)과 속도 조절도 가능해요!</div>
+  </div>
+
+  <div class="modal hidden" id="adminModal" style="z-index:40;">
+    <h2>🔑 제작자 모드</h2>
+    <div style="font-size:12px;color:#fde047;max-width:300px;">코드를 넣으면 이 폰에서만 🪵 블럭 설치 버튼이 켜져요. (다른 사람 화면엔 안 보여요)</div>
+    <input class="inp" id="adminCodeInp" placeholder="코드" maxlength="20" />
+    <div class="form-row">
+      <button class="m-btn" id="adminOkBtn" style="max-width:130px;padding:10px;font-size:15px;">확인</button>
+      <button class="icon-btn" id="adminCancelBtn" style="padding:10px 16px;font-size:13px;">닫기</button>
+    </div>
+    <div class="err" id="adminErr"></div>
   </div>
 
   <div class="modal hidden" id="customModal">
@@ -291,6 +337,17 @@
   const roomInp = document.getElementById('roomInp');
   const joinBtn = document.getElementById('joinBtn');
   const errEl = document.getElementById('errEl');
+  const buildBtn = document.getElementById('buildBtn');
+  const buildBarEl = document.getElementById('buildBar');
+  const buildQuickBtn = document.getElementById('buildQuickBtn');
+  const buildClearBtn = document.getElementById('buildClearBtn');
+  const buildCloseBtn = document.getElementById('buildCloseBtn');
+  const adminModal = document.getElementById('adminModal');
+  const adminCodeBtn = document.getElementById('adminCodeBtn');
+  const adminCodeInp = document.getElementById('adminCodeInp');
+  const adminOkBtn = document.getElementById('adminOkBtn');
+  const adminCancelBtn = document.getElementById('adminCancelBtn');
+  const adminErr = document.getElementById('adminErr');
 
   let myAnimal = localStorage.getItem('ns_on_animal') || 'bear';
   let myOutfit = localStorage.getItem('ns_on_outfit') || '#2563eb';
@@ -433,7 +490,7 @@
   };
   let running = false, lastTs = 0, secAccum = 0, syncAccum = 0;
   let cam = { x: 0, y: 160 };
-  let player = { x: 200, y: 350, z: 0, vz: 0, dir: 1, carrying: null, stun: 0, batCd: 0, swing: 0, pistolTime: 0, pistolCd: 0, walk: 0, money: 0, spdLv: 1, activeSpdLv: 1, maxSlots: 6, base: [], bag: [] };
+  let player = { x: 200, y: 350, z: 0, vz: 0, groundZ: 0, dir: 1, carrying: null, stun: 0, batCd: 0, swing: 0, pistolTime: 0, pistolCd: 0, walk: 0, money: 0, spdLv: 1, activeSpdLv: 1, maxSlots: 6, base: [], bag: [] };
   let others = {};
   let holdingSteal = false, stealProg = 0, nearTarget = null;
   let guards = [], spawns = [], floats = [], sparks = [], missiles = [], bullets = [], telegraphs = [];
@@ -441,6 +498,376 @@
   let duelCooldown = 0;
   let gunGrantTimer = 3600;
   let joy = { active: false, dx: 0, dy: 0, id: null };
+
+  // ══════════════ 🪵 블럭 · 🪽 날기 (제작자 전용) ══════════════
+  const BTILE = 48;          // 블럭 한 칸 크기(px)
+  const BLOCK_STAND = 18;    // 블럭 위에 섰을 때 발밑 높이
+  const BLOCK_RISE = 24;     // 블럭 윗면이 솟아 보이는 높이(그리기용)
+  const STEP_UP = 6;         // 이 정도 높이차는 그냥 걸어 올라감
+  const ADMIN_CODE = 'aipooh';
+  const FLY_Z = 48;          // 날 때 떠 있는 높이
+  const BLOCK_KINDS = {
+    wood:  { name: '나무블럭',   solid: true },
+    stone: { name: '돌블럭',     solid: true },
+    fence: { name: '딸기울타리', solid: true }
+  };
+  let blocks = [], blockIndex = new Map();
+  let buildMode = false, buildKind = 'wood';
+  let isAdmin = localStorage.getItem('ns_builder_admin') === '1';
+  const flyBtn = document.getElementById('flyBtn');
+
+  function bkey(gx, gy) { return gx + ',' + gy; }
+  function blockAt(gx, gy) { return blockIndex.get(bkey(gx, gy)) || null; }
+  function reindexBlocks() { blockIndex = new Map(); blocks.forEach((b) => blockIndex.set(bkey(b.gx, b.gy), b)); }
+  function blocksKey() { return 'ns_on_blocks_' + roomCode; }
+  function saveBlocks() { try { localStorage.setItem(blocksKey(), JSON.stringify(blocks)); } catch {} }
+  function loadBlocks() {
+    let arr = [];
+    try { arr = JSON.parse(localStorage.getItem(blocksKey()) || '[]'); } catch { arr = []; }
+    blocks = (Array.isArray(arr) ? arr : [])
+      .filter((b) => b && BLOCK_KINDS[b.kind] && b.gx >= 0 && b.gy >= 0 && b.gx * BTILE < WORLD_W && b.gy * BTILE < WORLD_H)
+      .map((b) => ({ gx: b.gx | 0, gy: b.gy | 0, kind: b.kind }));
+    reindexBlocks();
+  }
+
+  function publishBlocks(payload) {
+    if (!client || !client.connected) return;
+    client.publish(`nonsan-sb/${roomCode}/blocks`, JSON.stringify(Object.assign({ from: myId }, payload)));
+  }
+  function placeBlock(gx, gy, kind, broadcast = true) {
+    if (!BLOCK_KINDS[kind]) return false;
+    if (gx < 0 || gy < 0 || gx * BTILE >= WORLD_W || gy * BTILE >= WORLD_H) return false;
+    const ex = blockAt(gx, gy);
+    if (ex) {
+      if (ex.kind === kind) return false;
+      ex.kind = kind;
+    } else {
+      const cell = { gx, gy, kind };
+      blocks.push(cell);
+      blockIndex.set(bkey(gx, gy), cell);
+    }
+    saveBlocks();
+    if (broadcast) publishBlocks({ type: 'set', gx, gy, kind });
+    return true;
+  }
+  function removeBlock(gx, gy, broadcast = true) {
+    const ex = blockAt(gx, gy);
+    if (!ex) return false;
+    blocks = blocks.filter((b) => b !== ex);
+    blockIndex.delete(bkey(gx, gy));
+    saveBlocks();
+    if (broadcast) publishBlocks({ type: 'del', gx, gy });
+    return true;
+  }
+  function clearAllBlocks(broadcast = true) {
+    blocks = []; reindexBlocks(); saveBlocks();
+    if (broadcast) publishBlocks({ type: 'clear' });
+  }
+  function applyBlockMsg(data) {
+    if (!data || data.from === myId) return;
+    if (data.type === 'set' && Number.isFinite(data.gx) && Number.isFinite(data.gy)) {
+      placeBlock(data.gx, data.gy, data.kind, false);
+    } else if (data.type === 'del' && Number.isFinite(data.gx) && Number.isFinite(data.gy)) {
+      removeBlock(data.gx, data.gy, false);
+    } else if (data.type === 'clear') {
+      blocks = []; reindexBlocks(); saveBlocks();
+    } else if (data.type === 'req') {
+      if (isAdmin) publishBlocks({ type: 'sync', list: blocks.map((b) => [b.gx, b.gy, b.kind]) });
+    } else if (data.type === 'sync' && Array.isArray(data.list)) {
+      const map = new Map();
+      blocks.forEach((b) => map.set(bkey(b.gx, b.gy), b));
+      data.list.forEach((r) => {
+        if (Array.isArray(r) && BLOCK_KINDS[r[2]]) map.set(bkey(r[0] | 0, r[1] | 0), { gx: r[0] | 0, gy: r[1] | 0, kind: r[2] });
+      });
+      blocks = [...map.values()];
+      reindexBlocks(); saveBlocks();
+      addFloat(player.x, player.y - 50, `🪵 블럭 ${blocks.length}칸 동기화`, '#fbbf24');
+    }
+  }
+
+  // ── 제작자 모드 ──
+  function setAdmin(v) {
+    isAdmin = !!v;
+    localStorage.setItem('ns_builder_admin', isAdmin ? '1' : '0');
+    applyAdminUI();
+    if (isAdmin) {
+      loadBlocks();
+      addFloat(player.x, player.y - 50, '🔑 제작자 모드 ON — 🪵🪽 버튼!', '#fde047');
+    }
+  }
+  function applyAdminUI() {
+    buildBtn.style.display = isAdmin ? 'flex' : 'none';
+    flyBtn.style.display = isAdmin ? 'flex' : 'none';
+    if (!isAdmin) { setBuildMode(false); setFlying(false); }
+  }
+  function setBuildMode(on) {
+    buildMode = !!on && isAdmin;
+    buildBtn.classList.toggle('on', buildMode);
+    buildBarEl.classList.toggle('show', buildMode);
+    buildBtn.innerHTML = buildMode ? '🪵<br>ON' : '🪵<br>블럭';
+  }
+  function askAdminCode() {
+    if (adminErr) adminErr.textContent = '';
+    adminModal.classList.remove('hidden');
+    adminCodeInp.value = '';
+    setTimeout(() => adminCodeInp.focus(), 60);
+  }
+  function tryAdminCode() {
+    const v = (adminCodeInp.value || '').trim();
+    if (v === ADMIN_CODE) {
+      adminModal.classList.add('hidden');
+      setAdmin(true);
+      if (!running) errEl.textContent = '🔑 제작자 모드 ON! 입장하면 🪵 블럭 · 🪽 날기 버튼이 생겨요.';
+    } else {
+      adminErr.textContent = '코드가 맞지 않아요.';
+    }
+  }
+
+  // ── 🪽 날기 ──
+  function setFlying(on) {
+    player.flying = !!on && isAdmin;
+    if (flyBtn) flyBtn.classList.toggle('on', player.flying);
+    if (flyBtn) flyBtn.innerHTML = player.flying ? '🪽<br>ON' : '🪽<br>날기';
+    if (player.flying) {
+      player.vz = 0;
+      addSparks(player.x, player.y - 30, '#a5f3fc');
+      addFloat(player.x, player.y - 60, '🪽 날기 ON — 자유롭게 날아보세요!', '#a5f3fc');
+    } else {
+      addFloat(player.x, player.y - 60, '🪽 날기 OFF — 착륙!', '#e2e8f0');
+    }
+  }
+
+  // ── 블럭 높이/충돌 ──
+  function supportHeightAt(x, y) {
+    return blockAt(Math.floor(x / BTILE), Math.floor(y / BTILE)) ? BLOCK_STAND : 0;
+  }
+  function wallBlockedAt(x, y, feetZ) {
+    const r = 15;
+    const gx0 = Math.floor((x - r) / BTILE), gx1 = Math.floor((x + r) / BTILE);
+    const gy0 = Math.floor((y - r) / BTILE), gy1 = Math.floor((y + r) / BTILE);
+    for (let gy = gy0; gy <= gy1; gy++) {
+      for (let gx = gx0; gx <= gx1; gx++) {
+        const b = blockAt(gx, gy);
+        if (!b || !BLOCK_KINDS[b.kind]) continue;
+        if (feetZ + STEP_UP >= BLOCK_STAND) continue;   // 발이 블럭 높이면 넘어갈 수 있음
+        const rx0 = gx * BTILE, ry0 = gy * BTILE;
+        const nx = Math.max(rx0, Math.min(x, rx0 + BTILE));
+        const ny = Math.max(ry0, Math.min(y, ry0 + BTILE));
+        if ((x - nx) * (x - nx) + (y - ny) * (y - ny) < r * r) return true;
+      }
+    }
+    return false;
+  }
+  function movePlayer(dx, dy) {
+    let nx = Math.max(36, Math.min(WORLD_W - 36, player.x + dx));
+    let ny = Math.max(48, Math.min(WORLD_H - 48, player.y + dy));
+    if (player.flying) { player.x = nx; player.y = ny; return; }   // 날면 자유 이동
+    const feet = player.z || 0;
+    const inside = !!blockAt(Math.floor(player.x / BTILE), Math.floor(player.y / BTILE));
+    if (inside) { player.x = nx; player.y = ny; return; }           // 끼었으면 빠져나오게
+    if (!wallBlockedAt(nx, player.y, feet)) player.x = nx;          // 좌우 슬라이딩
+    if (!wallBlockedAt(player.x, ny, feet)) player.y = ny;
+  }
+
+  // ── 설치 입력 ──
+  function screenToCanvas(cx, cy) {
+    if (!isPortrait) return { x: cx, y: cy };
+    const dx = cx - window.innerWidth / 2, dy = cy - window.innerHeight / 2;
+    const u = rotMode === 'ccw' ? -dy : dy;
+    const v = rotMode === 'ccw' ? dx : -dx;
+    return { x: W / 2 + u, y: H / 2 + v };
+  }
+  function cellFromScreen(cx, cy) {
+    const p = screenToCanvas(cx, cy);
+    return { gx: Math.floor((p.x + cam.x) / BTILE), gy: Math.floor((p.y + cam.y) / BTILE) };
+  }
+  function handleBuildTap(gx, gy) {
+    if (buildKind === 'eraser') { removeBlock(gx, gy); return; }
+    if (blockAt(gx, gy)) { removeBlock(gx, gy); return; }   // 있는 칸을 다시 누르면 철거
+    const ccx = (gx + 0.5) * BTILE, ccy = (gy + 0.5) * BTILE;
+    if (Math.hypot(ccx - player.x, ccy - player.y) < 30) {
+      addFloat(player.x, player.y - 50, '내가 서 있는 칸엔 놓을 수 없어요', '#fde047');
+      return;
+    }
+    placeBlock(gx, gy, buildKind);
+  }
+  function quickPlace() {
+    const kind = buildKind === 'eraser' ? 'wood' : buildKind;
+    const gx = Math.floor((player.x + player.dir * BTILE * 0.85) / BTILE);
+    const gy = Math.floor(player.y / BTILE);
+    if (blockAt(gx, gy)) { addFloat(player.x, player.y - 50, '앞에 이미 블럭이 있어요', '#fde047'); return; }
+    if (placeBlock(gx, gy, kind)) addFloat(player.x, player.y - 50, '🪵 바로 설치!', '#fbbf24');
+  }
+
+  // ── 그리기 ──
+  function drawBlockCell(gx, gy, kind) {
+    const x = gx * BTILE, y = gy * BTILE;
+    const X0 = x + 2, BW = BTILE - 4;
+    const lidY = y - BLOCK_RISE + 1, lidH = 28;
+    const faceY = lidY + lidH, faceH = y + BTILE - 4 - faceY;
+
+    if (kind === 'fence') {
+      ctx.save();
+      ctx.fillStyle = 'rgba(0,0,0,0.2)';
+      ctx.beginPath(); ctx.ellipse(x + BTILE / 2, y + BTILE - 6, BTILE * 0.5, 10, 0, 0, Math.PI * 2); ctx.fill();
+      const py = y + 8;
+      ctx.strokeStyle = '#7c4a1e'; ctx.lineWidth = 3.5; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(x + 3, py + 16); ctx.lineTo(x + BTILE - 3, py + 16); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(x + 3, py + 30); ctx.lineTo(x + BTILE - 3, py + 30); ctx.stroke();
+      for (let i = 0; i < 3; i++) {
+        const px = x + 8 + i * ((BTILE - 16) / 2);
+        ctx.fillStyle = '#e9c79b'; ctx.strokeStyle = '#7c4a1e'; ctx.lineWidth = 2.2;
+        ctx.beginPath(); ctx.roundRect(px - 3, py + 2, 6, 38, 3); ctx.fill(); ctx.stroke();
+      }
+      ctx.font = '13px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText('🍓', x + 13, py + 10);
+      ctx.fillText('🍓', x + BTILE - 13, py + 12);
+      ctx.restore();
+      return;
+    }
+
+    const isWood = kind === 'wood';
+    const edge = isWood ? '#4b2a10' : '#33404d';
+    ctx.save();
+    ctx.fillStyle = 'rgba(0,0,0,0.22)';
+    ctx.beginPath(); ctx.ellipse(x + BTILE / 2, y + BTILE - 5, BTILE * 0.5, 11, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.lineJoin = 'round';
+
+    // 옆면
+    const faceGrad = ctx.createLinearGradient(0, faceY, 0, faceY + faceH);
+    if (isWood) { faceGrad.addColorStop(0, '#b97a3f'); faceGrad.addColorStop(1, '#7a4a20'); }
+    else { faceGrad.addColorStop(0, '#9aa3ad'); faceGrad.addColorStop(1, '#5b6672'); }
+    ctx.fillStyle = faceGrad; ctx.strokeStyle = edge; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.roundRect(X0, faceY, BW, faceH, 6); ctx.fill(); ctx.stroke();
+    if (isWood) {
+      ctx.strokeStyle = 'rgba(75,42,16,0.5)'; ctx.lineWidth = 1.5;
+      for (let i = 1; i <= 2; i++) {
+        const ly = faceY + (faceH / 3) * i;
+        ctx.beginPath(); ctx.moveTo(X0 + 4, ly); ctx.lineTo(X0 + BW - 4, ly); ctx.stroke();
+      }
+      ctx.strokeStyle = 'rgba(62,34,12,0.35)';
+      ctx.beginPath(); ctx.ellipse(X0 + BW * 0.7, faceY + faceH * 0.55, 4, 8, 0, 0, Math.PI * 2); ctx.stroke();
+    } else {
+      ctx.fillStyle = 'rgba(255,255,255,0.16)';
+      for (let i = 0; i < 8; i++) {
+        const px = X0 + 5 + ((i * 37) % (BW - 10));
+        const py = faceY + 6 + ((i * 53) % Math.max(6, faceH - 12));
+        ctx.beginPath(); ctx.arc(px, py, 2.1, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+
+    // 윗면
+    const lidGrad = ctx.createLinearGradient(0, lidY, 0, lidY + lidH);
+    if (isWood) { lidGrad.addColorStop(0, '#f2c992'); lidGrad.addColorStop(0.55, '#dda86c'); lidGrad.addColorStop(1, '#c08a52'); }
+    else { lidGrad.addColorStop(0, '#e2e8ee'); lidGrad.addColorStop(0.6, '#b7c0c9'); lidGrad.addColorStop(1, '#94a0ac'); }
+    ctx.fillStyle = lidGrad;
+    ctx.beginPath(); ctx.roundRect(X0, lidY, BW, lidH, 7); ctx.fill();
+    ctx.strokeStyle = edge; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.roundRect(X0, lidY, BW, lidH, 7); ctx.stroke();
+
+    if (isWood) {
+      ctx.strokeStyle = 'rgba(150,98,52,0.45)'; ctx.lineWidth = 1.4;
+      for (let i = 1; i <= 2; i++) {
+        const ly = lidY + (lidH / 3) * i;
+        ctx.beginPath(); ctx.moveTo(X0 + 5, ly); ctx.quadraticCurveTo(X0 + BW / 2, ly + 2.5, X0 + BW - 5, ly); ctx.stroke();
+      }
+      ctx.strokeStyle = 'rgba(120,74,32,0.5)';
+      ctx.beginPath(); ctx.ellipse(X0 + BW * 0.3, lidY + lidH * 0.42, 5, 3.2, 0.4, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(X0 + BW * 0.64, lidY + lidH * 0.72, 4, 2.6, -0.3, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = 'rgba(90,60,30,0.5)';
+      [[0.18, 0.26], [0.82, 0.26], [0.18, 0.78], [0.82, 0.78]].forEach((p) => {
+        ctx.beginPath(); ctx.arc(X0 + BW * p[0], lidY + lidH * p[1], 1.6, 0, Math.PI * 2); ctx.fill();
+      });
+    } else {
+      ctx.strokeStyle = 'rgba(255,255,255,0.55)'; ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.moveTo(X0 + 12, lidY + 9); ctx.lineTo(X0 + BW - 16, lidY + 7); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(X0 + 16, lidY + 20); ctx.lineTo(X0 + BW - 10, lidY + 18); ctx.stroke();
+    }
+    // 하이라이트
+    ctx.strokeStyle = 'rgba(255,248,225,0.7)'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(X0 + 6, lidY + 3); ctx.lineTo(X0 + BW - 6, lidY + 3); ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawBuildGhost(gx, gy) {
+    if (gx < 0 || gy < 0 || gx * BTILE >= WORLD_W || gy * BTILE >= WORLD_H) return;
+    const x = gx * BTILE, y = gy * BTILE;
+    const exists = !!blockAt(gx, gy);
+    ctx.save();
+    ctx.setLineDash([7, 5]); ctx.lineWidth = 3;
+    const isErase = buildKind === 'eraser';
+    ctx.strokeStyle = isErase ? 'rgba(248,113,113,0.95)' : (exists ? 'rgba(251,191,36,0.95)' : 'rgba(74,222,128,0.95)');
+    ctx.fillStyle = isErase ? 'rgba(248,113,113,0.16)' : 'rgba(74,222,128,0.16)';
+    ctx.beginPath(); ctx.roundRect(x + 2, y - BLOCK_RISE + 1, BTILE - 4, BTILE + BLOCK_RISE - 5, 7);
+    ctx.fill(); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.font = 'bold 15px sans-serif'; ctx.textAlign = 'center'; ctx.globalAlpha = 0.9;
+    ctx.fillText(isErase ? '🗑️' : (exists ? '❌' : '🪵'), x + BTILE / 2, y + BTILE / 2 - 2);
+    ctx.restore();
+  }
+
+  // 날개 · 반짝임
+  function drawWings(x, y, size, t) {
+    const s = size / 70, flap = Math.sin(t * 12) * 0.35;
+    ctx.save();
+    ctx.translate(x, y - 26 * s * 70 / 70);
+    ctx.scale(s, s);
+    ctx.globalAlpha = 0.95;
+    [[-1, '#e0f2fe'], [1, '#e0f2fe']].forEach(([dir, col]) => {
+      ctx.save();
+      ctx.scale(dir, 1);
+      ctx.rotate(flap * dir);
+      ctx.fillStyle = col; ctx.strokeStyle = 'rgba(56,189,248,0.9)'; ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(10, -6);
+      ctx.quadraticCurveTo(30, -26, 40, -6);
+      ctx.quadraticCurveTo(32, 6, 12, 4);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.restore();
+    });
+    ctx.restore();
+  }
+  function drawFlySparkles(x, y, t) {
+    ctx.save();
+    for (let i = 0; i < 5; i++) {
+      const a = t * 2 + (i * Math.PI * 2) / 5;
+      const rx = 26 + Math.sin(t * 3 + i) * 6, ry = 10 + Math.cos(t * 2 + i) * 4;
+      const px = x + Math.cos(a) * rx, py = y - 26 + Math.sin(a) * ry - 8;
+      ctx.globalAlpha = 0.35 + Math.abs(Math.sin(t * 4 + i)) * 0.6;
+      ctx.fillStyle = i % 2 ? '#a5f3fc' : '#fef9c3';
+      ctx.beginPath(); ctx.arc(px, py, 2.6, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  // ── 버튼 연결 ──
+  buildBtn.onclick = () => { if (!isAdmin) return; setBuildMode(!buildMode); };
+  flyBtn.onclick = () => { if (!isAdmin) return; setFlying(!player.flying); };
+  buildCloseBtn.onclick = () => setBuildMode(false);
+  buildQuickBtn.onclick = () => quickPlace();
+  buildClearBtn.onclick = () => {
+    if (!blocks.length) { addFloat(player.x, player.y - 50, '지울 블럭이 없어요', '#fde047'); return; }
+    clearAllBlocks();
+    addFloat(player.x, player.y - 50, '❌ 블럭 전체 삭제!', '#fca5a5');
+  };
+  document.querySelectorAll('#buildBar .bk[data-kind]').forEach((b) => {
+    b.onclick = () => {
+      buildKind = b.dataset.kind;
+      document.querySelectorAll('#buildBar .bk[data-kind]').forEach((x) => x.classList.toggle('sel', x === b));
+    };
+  });
+  adminCodeBtn.onclick = askAdminCode;
+  adminOkBtn.onclick = tryAdminCode;
+  adminCancelBtn.onclick = () => adminModal.classList.add('hidden');
+  adminCodeInp.addEventListener('keydown', (e) => { if (e.key === 'Enter') tryAdminCode(); });
+  cv.addEventListener('pointerdown', (e) => {
+    if (!running || !isAdmin || !buildMode || duel.active) return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    const c = cellFromScreen(e.clientX, e.clientY);
+    handleBuildTap(c.gx, c.gy);
+  });
+  loadBlocks();
+  applyAdminUI();
 
   function upCost() { return Math.floor(50 * Math.pow(1.65, player.spdLv - 1)); }
   function baseUpCost() { return Math.floor(250 * Math.pow(1.85, player.maxSlots - 6)); }
@@ -659,6 +1086,7 @@
     client.publish(`nonsan-sb/${roomCode}/pos/${myId}`, JSON.stringify({
       nick: myNick, lifetimeId: myLifetimeId, animal: myAnimal, outfit: myOutfit,
       x: Math.round(player.x), y: Math.round(player.y), z: Math.round(player.z || 0), dir: player.dir,
+      fly: player.flying ? 1 : 0,
       carrying: player.carrying ? player.carrying.img : null,
       ts: now
     }));
@@ -860,8 +1288,7 @@
     const baseSpd = 185 + ((player.activeSpdLv || player.spdLv) - 1) * 34;
     const carryMult = player.carrying ? Math.max(0.45, 1 - player.carrying.weight) : 1;
     if (player.stun <= 0 && joy.active && !holdingSteal) {
-      player.x = Math.max(36, Math.min(WORLD_W - 36, player.x + joy.dx * baseSpd * carryMult * dt));
-      player.y = Math.max(48, Math.min(WORLD_H - 48, player.y + joy.dy * baseSpd * carryMult * dt));
+      movePlayer(joy.dx * baseSpd * carryMult * dt, joy.dy * baseSpd * carryMult * dt);
       if (Math.abs(joy.dx) > 0.1) player.dir = joy.dx >= 0 ? 1 : -1;
       player.walk += dt * 14;
     } else player.walk = 0;
@@ -938,9 +1365,18 @@
       }
     });
 
-    if (player.z > 0 || player.vz !== 0) {
-      player.z = Math.max(0, player.z + player.vz * dt);
-      player.vz = player.z > 0 ? player.vz - 980 * dt : 0;
+    // 발밑 높이 — 블럭을 밟고 서거나 뛰어넘기 / 날기
+    const supH = player.flying ? 0 : supportHeightAt(player.x, player.y);
+    player.groundZ = supH;
+    if (player.flying) {
+      player.vz = 0;
+      player.z += (FLY_Z - player.z) * Math.min(1, dt * 6);
+    } else if (player.z > supH + 0.01 || player.vz !== 0) {
+      player.z = player.z + player.vz * dt;
+      player.vz -= 980 * dt;
+      if (player.z <= supH) { player.z = supH; player.vz = 0; }
+    } else {
+      player.z = supH; player.vz = 0;
     }
 
     // 1시간마다 랜덤 플레이어 1명에게 딸기 권총 지급 (1분 뒤 소멸)
@@ -1249,6 +1685,18 @@
     }
 
     const drawables = [];
+    // 🪵 설치된 블럭 (앞쪽 행이 뒤를 덮도록 gy 순서로)
+    if (blocks.length) {
+      const vL = cam.x - BTILE, vR = cam.x + W + BTILE;
+      const vT = cam.y - BTILE * 2, vB = cam.y + H + BTILE;
+      blocks
+        .filter((b) => b.gx * BTILE >= vL && b.gx * BTILE <= vR && b.gy * BTILE >= vT && b.gy * BTILE <= vB)
+        .sort((a, b) => (a.gy - b.gy) || (a.gx - b.gx))
+        .forEach((b) => drawBlockCell(b.gx, b.gy, b.kind));
+    }
+    if (isAdmin && buildMode && !duel.active) {
+      drawBuildGhost(Math.floor((player.x + player.dir * BTILE * 0.85) / BTILE), Math.floor(player.y / BTILE));
+    }
     spawns.forEach((s) => drawables.push({ kind: 'berry', y: s.y, x: s.x, data: s }));
     guards.forEach((g) => drawables.push({ kind: 'guard', y: g.y, x: g.x, data: g }));
     Object.values(others).forEach((o) => drawables.push({ kind: 'other', y: o.y, x: o.x, data: o }));
@@ -1276,8 +1724,10 @@
       } else if (d.kind === 'other') {
         const o = d.data;
         const oz = o.z || 0;
+        const osup = supportHeightAt(o.x, o.y);
         ctx.fillStyle = 'rgba(0,0,0,0.25)';
-        ctx.beginPath(); ctx.ellipse(o.x, o.y + 4, Math.max(12, 24 - oz * 0.15), 10, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(o.x, o.y + 4 - osup, Math.max(12, 24 - Math.max(0, oz - osup) * 0.15), 10, 0, 0, Math.PI * 2); ctx.fill();
+        if (o.fly) { drawWings(o.x, o.y - oz, 70, performance.now() / 1000 + (o.ts || 0) * 0.001); drawFlySparkles(o.x, o.y - oz, performance.now() / 1000); }
         drawCustomChar(o.animal || 'bear', o.outfit || '#60a5fa', o.x, o.y - oz, 70, o.dir || 1, 0);
         if (o.carrying) drawItem(o.carrying, o.x, o.y - 54 - oz, 42);
         ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'center';
@@ -1294,7 +1744,8 @@
           ctx.beginPath(); ctx.arc(player.x, player.y - 24 - pz, 64, 0, Math.PI * 2); ctx.stroke();
         }
         ctx.fillStyle = 'rgba(0,0,0,0.28)';
-        ctx.beginPath(); ctx.ellipse(player.x, player.y + 4, Math.max(12, 24 - pz * 0.15), 10, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(player.x, player.y + 4 - (player.groundZ || 0), Math.max(12, 24 - Math.max(0, pz - (player.groundZ || 0)) * 0.15), 10, 0, 0, Math.PI * 2); ctx.fill();
+        if (player.flying) { drawWings(player.x, player.y - pz, 72, performance.now() / 1000); drawFlySparkles(player.x, player.y - pz, performance.now() / 1000); }
         drawCustomChar(myAnimal, myOutfit, player.x, player.y - pz, 72, player.dir, bob);
         if (player.carrying) drawItem(player.carrying.img, player.x, player.y - 54 - bob - pz, 44);
         ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'center';
@@ -1414,7 +1865,9 @@
     client.unsubscribe(`nonsan-sb/${roomCode}/gun`);
     client.unsubscribe(`nonsan-sb/${roomCode}/gift`);
     client.unsubscribe(`nonsan-sb/${roomCode}/chat`);
+    client.unsubscribe(`nonsan-sb/${roomCode}/blocks`);
     roomCode = targetRoom;
+    loadBlocks();
     others = {};
     client.subscribe(`nonsan-sb/${roomCode}/pos/+`);
     client.subscribe(`nonsan-sb/${roomCode}/hit/${myId}`);
@@ -1422,6 +1875,8 @@
     client.subscribe(`nonsan-sb/${roomCode}/gift`);
     client.subscribe(`nonsan-sb/${roomCode}/duel/+`);
     client.subscribe(`nonsan-sb/${roomCode}/chat`);
+    client.subscribe(`nonsan-sb/${roomCode}/blocks`);
+    setTimeout(() => publishBlocks({ type: 'req' }), 900);
     friendModal.classList.add('hidden');
     addFloat(player.x, player.y - 45, `🚀 ${roomCode === 'public-plaza' ? '공개 광장' : roomCode} 합류!`, '#4ade80');
     updateUI();
@@ -1627,6 +2082,16 @@
     if (!t) return;
     chatInp.value = '';
     chatBar.classList.add('hidden');
+    const adminCmd = t.match(/^\/admin\s*(.*)$/i);
+    if (adminCmd) {
+      if (adminCmd[1].trim() === ADMIN_CODE) {
+        setAdmin(true);
+        pushChat('🔑', '제작자 모드 ON! 🪵 블럭 · 🪽 날기 버튼이 생겼어요.', 'sys');
+      } else {
+        pushChat('🔑', '코드가 맞지 않아요. /admin aipooh 로 다시 시도하세요.', 'sys');
+      }
+      return;
+    }
     if (client && client.connected) {
       client.publish(`nonsan-sb/${roomCode}/chat`, JSON.stringify({ id: myId, nick: myNick, text: t, ts: Date.now() }));
     } else {
@@ -1648,7 +2113,9 @@
   };
   function doJump() {
     if (!running || duel.active || player.stun > 0) return;
-    if ((player.z || 0) <= 0) { player.vz = 340; }
+    if (player.flying) return;
+    const sup = supportHeightAt(player.x, player.y);
+    if (player.z <= sup + 1.5) { player.vz = 340; player.z = Math.max(player.z, sup); }
   }
   jumpBtn.addEventListener('pointerdown', (e) => { e.stopPropagation(); doJump(); });
   window.addEventListener('keydown', (e) => {
@@ -1704,6 +2171,9 @@
       client.subscribe(`nonsan-sb/${roomCode}/gift`);
       client.subscribe(`nonsan-sb/${roomCode}/duel/+`);
       client.subscribe(`nonsan-sb/${roomCode}/chat`);
+      client.subscribe(`nonsan-sb/${roomCode}/blocks`);
+      loadBlocks();
+      setTimeout(() => publishBlocks({ type: 'req' }), 900);
       friends.forEach((fn) => client.subscribe(`nonsan-sb/presence/${encodeURIComponent(fn)}`));
       startGame();
     });
@@ -1727,6 +2197,8 @@
           }
                 } else if (topic.includes('/chat')) {
           if (data.text) pushChat(data.nick || '플레이어', data.text, data.id);
+        } else if (topic.includes('/blocks')) {
+          applyBlockMsg(data);
         } else if (topic.includes('/gift')) {
           if (data.to === myNick && data.item) {
             player.bag.push(data.item);
