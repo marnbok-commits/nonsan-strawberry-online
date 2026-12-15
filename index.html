@@ -1309,9 +1309,9 @@
     const ox = r.left + r.width / 2, oy = r.top + r.height / 2;
     const rawDx = cx - ox, rawDy = cy - oy;
     let vx = rawDx, vy = rawDy;
-    const r = activeRot();
-    if (r) {
-      if (r === 'ccw') { vx = -rawDy; vy = rawDx; }
+    const rot = activeRot();
+    if (rot) {
+      if (rot === 'ccw') { vx = -rawDy; vy = rawDx; }
       else { vx = rawDy; vy = -rawDx; }
     }
     const maxR = 34, len = Math.hypot(vx, vy);
