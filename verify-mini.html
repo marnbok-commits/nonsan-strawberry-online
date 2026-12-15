@@ -2362,7 +2362,7 @@
 
   start1Btn.onclick = () => { myNick = (nickInp.value || '아빠').trim(); localStorage.setItem('ns_nick', myNick); modal.classList.add('hidden'); initGame(false); running = true; lastTs = 0; requestAnimationFrame(step); };
   start2Btn.onclick = () => { myNick = (nickInp.value || '아빠').trim(); localStorage.setItem('ns_nick', myNick); modal.classList.add('hidden'); initGame(true); running = true; lastTs = 0; requestAnimationFrame(step); };
-  setTimeout(() => { if (!running) { modal.classList.add('hidden'); initGame(false); running = true; lastTs = 0; requestAnimationFrame(step); } }, 300);   // 검증용 자동 시작
+  setTimeout(() => { if (!running) { modal.classList.add('hidden'); initGame(false); p1.x = 5150; p1.y = 350; cam.x = 3400; cam.y = -60; running = true; lastTs = 0; requestAnimationFrame(step); } }, 300);   // 검증용 자동 시작
 })();
 </script>
 </body>
