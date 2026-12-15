@@ -152,6 +152,23 @@
     font-weight: 800; font-size: 18px; cursor: pointer;
   }
   .err { font-size: 12px; color: #fde047; min-height: 16px; }
+
+  /* 📖 도감 */
+  .dex-progress { width: 100%; max-width: 520px; }
+  .dex-progress .txt { font-size: 12px; font-weight: 800; color: #fde047; margin-bottom: 5px; }
+  .dex-progress .bar { height: 12px; border-radius: 999px; background: rgba(255,255,255,0.16); overflow: hidden; border: 1px solid rgba(255,255,255,0.25); }
+  .dex-progress .fill { height: 100%; width: 0%; background: linear-gradient(90deg, #f472b6, #fbbf24); transition: width .3s; }
+  .dex-grid { width: 100%; max-width: 560px; max-height: 58vh; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 7px; padding: 2px; }
+  .dex-card { background: rgba(255,255,255,0.10); border: 2px solid rgba(255,255,255,0.22); border-radius: 12px; padding: 6px 4px 7px; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+  .dex-card.on { border-color: #f9a8d4; background: linear-gradient(180deg, rgba(244,114,182,0.26), rgba(255,255,255,0.07)); }
+  .dex-card.locked { background: rgba(15,23,42,0.72); border-color: rgba(148,163,184,0.35); }
+  .dex-card canvas { display: block; }
+  .dex-name { font-size: 11px; font-weight: 800; line-height: 1.2; text-align: center; }
+  .dex-zone { font-size: 9px; color: #c7d2fe; text-align: center; line-height: 1.2; }
+  .dex-inc { font-size: 10px; color: #4ade80; font-weight: 800; }
+  .dex-price { font-size: 9px; color: #fde047; }
+  .dex-cnt { font-size: 9px; color: #f9a8d4; font-weight: 800; }
+  .dex-lock { font-size: 20px; line-height: 1.1; }
 </style>
 </head>
 <body>
@@ -169,6 +186,7 @@
       <button class="up-btn base-btn" id="baseBtn">🏡+ <span id="baseCost">250</span></button>
       <button class="icon-btn" id="customBtn" style="background:linear-gradient(135deg, #ec4899, #8b5cf6);font-weight:800;">🎨꾸미기</button>
       <button class="icon-btn" id="bagBtn" style="background:linear-gradient(135deg, #f59e0b, #d97706);font-weight:800;">🎒가방(<span id="bagCount">0</span>)</button>
+      <button class="icon-btn" id="dexBtn" style="background:linear-gradient(135deg, #8b5cf6, #6d28d9);font-weight:800;">📖도감(0/15)</button>
       <button class="icon-btn" id="shopBtn" style="display:none;background:linear-gradient(135deg, #10b981, #047857);font-weight:800;">🏪 상점 열기</button>
       <button class="icon-btn" id="duelBtn" style="background:linear-gradient(135deg, #ef4444, #b91c1c);font-weight:800;">🌉 다리 결투</button>
       <button class="icon-btn" id="exitDuelBtn" style="display:none;background:linear-gradient(135deg, #334155, #0f172a);font-weight:800;">🚪 나가기</button>
@@ -280,6 +298,16 @@
     </div>
   </div>
 
+  <div class="modal hidden" id="dexModal" style="z-index:33;">
+    <h2>📖 딸기 도감</h2>
+    <div class="dex-progress">
+      <div class="txt" id="dexProgressTxt">수집률 0 / 0종 (0%)</div>
+      <div class="bar"><div class="fill" id="dexProgressFill"></div></div>
+    </div>
+    <div class="dex-grid" id="dexGrid"></div>
+    <button class="icon-btn" id="closeDexBtn" style="padding:8px 22px;font-size:14px;">닫기</button>
+  </div>
+
   <div class="modal hidden" id="friendModal">
     <h2>👥 친구 검색 · 서버 합류</h2>
     <div class="form-row">
@@ -296,7 +324,7 @@
 (() => {
   const appEl = document.getElementById('app');
   const cv = document.getElementById('cv');
-  const ctx = cv.getContext('2d');
+  let ctx = cv.getContext('2d');
   const moneyEl = document.getElementById('moneyEl');
   const incEl = document.getElementById('incEl');
   const roomBadge = document.getElementById('roomBadge');
@@ -415,7 +443,7 @@
     const im = new Image(); im.src = src; imgs[k] = im;
   });
 
-  const WORLD_W = 5400, WORLD_H = 700, SAFE_X = 420, MAX_SLOTS = 16;
+  const WORLD_W = 5880, WORLD_H = 700, SAFE_X = 420, MAX_SLOTS = 16;
   const ZONES = [
     { name: '🏡 안전 기지',           x0: 0,    x1: 420,  bg1: '#70e060', bg2: '#62d452', safe: true, home: true },
     { name: '🍓 설향 밭',             x0: 420,  x1: 820,  bg1: '#54cf48', bg2: '#48c23c', berry: '설향', img: 'berry', inc: 15, weight: 0.05, hold: 0.35, guardSpd: 0 },
@@ -437,6 +465,13 @@
         { name: '🍰 딸기 생크림 조각', img: 'cake_slice',  inc: 400000,  weight: 0.60, hold: 1.30, pick: 0.50 },
         { name: '🎂 통 딸기케이크',    img: 'whole_cake',  inc: 900000,  weight: 0.70, hold: 1.42, pick: 0.33 },
         { name: '👑 로얄 딸기케이크',  img: 'royal_cake',  inc: 2000000, weight: 0.80, hold: 1.55, pick: 0.17 }
+      ] },
+    { name: '🍯 딸기잼 공방',           x0: 5400, x1: 5880, bg1: '#c2134a', bg2: '#881337', jam: true, boss: 'jam',
+      berry: '🍓 수제 딸기잼', img: 'jam_berry', inc: 3500000, weight: 0.85, hold: 1.70, guardSpd: 440,
+      items: [
+        { name: '🍓 수제 딸기잼',   img: 'jam_berry', inc: 3500000,  weight: 0.85, hold: 1.70, pick: 0.50 },
+        { name: '🍯 황금 딸기잼',   img: 'jam_gold',  inc: 6000000,  weight: 0.95, hold: 1.85, pick: 0.33 },
+        { name: '👑 로얄 루비잼',   img: 'jam_royal', inc: 10000000, weight: 1.05, hold: 2.00, pick: 0.17 }
       ] }
   ];
 
@@ -467,6 +502,7 @@
     };
   }
   const CAKE_IMGS = ['cake_slice', 'whole_cake', 'royal_cake'];
+  const JAM_IMGS = ['jam_berry', 'jam_gold', 'jam_royal'];
 
   function isSafeZone(x) { return ZONES.some((z) => z.safe && x >= z.x0 && x <= z.x1); }
 
@@ -561,10 +597,10 @@
   };
   let running = false, lastTs = 0, secAccum = 0, syncAccum = 0;
   let cam = { x: 0, y: 160 };
-  let player = { x: 200, y: 350, z: 0, vz: 0, groundZ: 0, dir: 1, carrying: null, stun: 0, batCd: 0, swing: 0, pistolTime: 0, pistolCd: 0, walk: 0, money: 0, spdLv: 1, activeSpdLv: 1, maxSlots: 6, base: [], bag: [] };
+  let player = { x: 200, y: 350, z: 0, vz: 0, groundZ: 0, dir: 1, carrying: null, stun: 0, batCd: 0, swing: 0, pistolTime: 0, pistolCd: 0, walk: 0, money: 0, spdLv: 1, activeSpdLv: 1, maxSlots: 6, jamSlowTimer: 0, jamTrapCd: 0, base: [], bag: [] };
   let others = {};
   let holdingSteal = false, stealProg = 0, nearTarget = null;
-  let guards = [], spawns = [], floats = [], sparks = [], missiles = [], bullets = [], telegraphs = [];
+  let guards = [], spawns = [], floats = [], sparks = [], missiles = [], bullets = [], telegraphs = [], jamTraps = [];
   let duel = { active: false, winner: null, endTimer: 0, myHp: 3, oppHp: 3, myCd: 0, oppCd: 0, bullets: [], oppNick: '라이벌', savedX: 0, savedY: 0, myTeam: 'yellow', oppY: 200, syncT: 0 };
   let duelCooldown = 0;
   let gunGrantTimer = 3600;
@@ -1258,6 +1294,20 @@
     }
   }
 
+  // 🍯 잼 마스터의 트랩 — 플레이어 앞쪽(기지 방향) 바닥에 끈적한 잼 웅덩이를 깐다
+  function plantJamTraps(who) {
+    const src = who || player;
+    const n = 3 + Math.floor(Math.random() * 2);              // 3~4개
+    for (let i = 0; i < n; i++) {
+      const tx = Math.max(20, src.x - (120 + Math.random() * 200));   // 앞쪽(-120 ~ -320px)
+      const ty = Math.min(WORLD_H - 30, Math.max(30, src.y + (Math.random() - 0.5) * 170));
+      jamTraps.push({ x: tx, y: ty, r: 26 + Math.random() * 10, life: 10 + Math.random() * 2, seed: Math.random() * 6.283 });
+    }
+    addFloat(src.x, src.y - 70, '⚠️ 잼 마스터의 트랩! 앞쪽 바닥을 조심해', '#fbbf24');
+    addSparks(src.x - 60, src.y, '#e11d48');
+  }
+
+
   function saveOnline() {
     localStorage.setItem('ns_on_money', String(Math.floor(player.money)));
     localStorage.setItem('ns_on_spdlv', String(player.spdLv));
@@ -1280,7 +1330,8 @@
 
   function initLocalWorld() {
     loadOnline();
-    missiles = []; bullets = []; telegraphs = [];
+    missiles = []; bullets = []; telegraphs = []; jamTraps = [];
+    player.jamSlowTimer = 0; player.jamTrapCd = 0;
     gunGrantTimer = 3600;
     guards = [];
     ZONES.forEach((z, zi) => {
@@ -1288,10 +1339,11 @@
         const isDiaBoss = z.img === 'milk_diamond';
         const isCakeBoss = z.img === 'cupcake';
         const isChefBoss = z.boss === 'chef';
-        const isBoss = isDiaBoss || isCakeBoss || isChefBoss;
+        const isJamBoss = z.boss === 'jam';
+        const isBoss = isDiaBoss || isCakeBoss || isChefBoss || isJamBoss;
         guards.push({
-          zoneIdx: zi, isBoss, bossType: isDiaBoss ? 'diamond' : (isCakeBoss ? 'cupcake' : (isChefBoss ? 'chef' : null)),
-          shotCd: isDiaBoss ? 7.0 : (isCakeBoss ? 5.0 : (isChefBoss ? 6.0 : 0)),
+          zoneIdx: zi, isBoss, bossType: isDiaBoss ? 'diamond' : (isCakeBoss ? 'cupcake' : (isChefBoss ? 'chef' : (isJamBoss ? 'jam' : null))),
+          shotCd: isDiaBoss ? 7.0 : (isCakeBoss ? 5.0 : (isChefBoss ? 6.0 : (isJamBoss ? 5.5 : 0))),
           x: (z.x0 + z.x1) * 0.5, y: WORLD_H * (zi % 2 === 0 ? 0.35 : 0.65),
           homeX: (z.x0 + z.x1) * 0.5, homeY: WORLD_H * 0.5, dir: -1, spd: z.guardSpd, stun: 0, awake: false, walk: 0
         });
@@ -1306,6 +1358,7 @@
       }
       for (let k = 0; k < 3; k++) { const sp = makeSpawn(zi); if (sp) spawns.push(sp); }
     });
+    dexScanOwned();
   }
 
   function updateJoy(cx, cy) {
@@ -1433,7 +1486,13 @@
 
   function updateUI() {
     moneyEl.textContent = `💰 ${fmt(player.money)}원`;
-    incEl.textContent = `+${fmt(totalInc())}/초 · ⚡Lv.${player.activeSpdLv}/${player.spdLv} · 🏡${player.base.length}/${player.maxSlots}`;
+    if (player.jamSlowTimer > 0) {
+      incEl.textContent = `🍯 잼 끈적! ${Math.ceil(player.jamSlowTimer)}s (속도 Lv.1) · +${fmt(totalInc())}/초 · 🏡${player.base.length}/${player.maxSlots}`;
+      incEl.style.color = '#f9a8d4';
+    } else {
+      incEl.textContent = `+${fmt(totalInc())}/초 · ⚡Lv.${player.activeSpdLv}/${player.spdLv} · 🏡${player.base.length}/${player.maxSlots}`;
+      incEl.style.color = '#fde047';
+    }
     const c = upCost();
     upCostEl.textContent = `${fmt(c)}`;
     upBtn.disabled = player.money < c;
@@ -1660,7 +1719,16 @@
       startDuel();
     }
 
-    const baseSpd = 185 + ((player.activeSpdLv || player.spdLv) - 1) * 34;
+    // 🍯 잼 트랩 디버프 — 걸리면 20초간 속도 Lv.1 (업그레이드 레벨은 잃지 않는다)
+    if (player.jamSlowTimer > 0) player.jamSlowTimer = Math.max(0, player.jamSlowTimer - dt);
+    const effSpdLv = player.jamSlowTimer > 0 ? 1 : (player.activeSpdLv || player.spdLv);
+    // 🍯 잼을 들고 도망치는 동안 6초마다 앞쪽에 잼 트랩이 깔린다
+    player.jamTrapCd = Math.max(0, (player.jamTrapCd || 0) - dt);
+    if (player.carrying && JAM_IMGS.includes(player.carrying.img) && player.stun <= 0 && !isSafeZone(player.x) && player.jamTrapCd <= 0) {
+      plantJamTraps(player);
+      player.jamTrapCd = 6.0;
+    }
+    const baseSpd = 185 + (effSpdLv - 1) * 34;
     const carryMult = player.carrying ? Math.max(0.45, 1 - player.carrying.weight) : 1;
     if (player.stun <= 0 && joy.active && !holdingSteal) {
       movePlayer(joy.dx * baseSpd * carryMult * dt, joy.dy * baseSpd * carryMult * dt);
@@ -1686,6 +1754,7 @@
         const idx = spawns.indexOf(nearTarget);
         if (idx >= 0) spawns.splice(idx, 1);
         player.carrying = nearTarget.berry;
+        if (JAM_IMGS.includes(player.carrying.img)) player.jamTrapCd = 0;   // 🍯 잼을 들면 바로 트랩이 깔린다
         const g = guards.find((gg) => gg.zoneIdx === nearTarget.zoneIdx);
         if (g) g.awake = true;
         addSparks(player.x, player.y, '#ff4d6d');
@@ -1701,6 +1770,7 @@
         player.base.sort((a, b) => a.inc - b.inc);
         if (got.inc > player.base[0].inc) player.base[0] = got;
       }
+      dexRegister(got);
       player.money += got.inc * 2;
       addSparks(player.x, player.y, '#4ade80');
       addFloat(player.x, player.y - 45, `${got.name} 등록! +${fmt(got.inc)}/초`, '#4ade80');
@@ -1721,6 +1791,10 @@
             // 🎂 케이크 셰프 — 생크림 세례(맞으면 케이크를 놓친다)
             telegraphs.push({ kind: 'cream', g, tx: player.x, ty: player.y, sx: g.x, sy: g.y - 26, timer: 1.0 });
             g.shotCd = 6.0;
+          } else if (g.bossType === 'jam' && player.carrying && JAM_IMGS.includes(player.carrying.img)) {
+            // 🍯 잼 마스터 — 잼 방울 세례(맞으면 잼을 놓친다)
+            telegraphs.push({ kind: 'jam', g, tx: player.x, ty: player.y, sx: g.x, sy: g.y - 26, timer: 0.95 });
+            g.shotCd = 5.5;
           }
         }
       }
@@ -1757,6 +1831,20 @@
       if (player.z - supH > JUMP_CAP) { player.z = supH + JUMP_CAP; if (player.vz > 0) player.vz = 0; }   // 렉 프레임에도 점프 높이를 일정하게
     } else {
       player.z = supH; player.vz = 0;
+    }
+
+    // 🍯 잼 트랩 밟기 — 점프(z>10)나 날기 중이면 넘어간다
+    if (!player.flying && (player.z || 0) <= 10 && player.stun <= 0) {
+      for (let i = jamTraps.length - 1; i >= 0; i--) {
+        const t = jamTraps[i];
+        if (Math.hypot(player.x - t.x, (player.y - t.y) * 1.65) < t.r) {
+          jamTraps.splice(i, 1);
+          player.jamSlowTimer = 20;
+          addSparks(t.x, t.y, '#e11d48');
+          addFloat(player.x, player.y - 50, '🍯 잼에 발이 끈적! 20초 속도 Lv.1', '#f472b6');
+          break;
+        }
+      }
     }
 
     // 1시간마다 랜덤 플레이어 1명에게 딸기 권총 지급 (1분 뒤 소멸)
@@ -1814,15 +1902,15 @@
       let hit = false;
       if (!player.flying && !isSafeZone(player.x) && player.stun <= 0 && Math.hypot(m.x - player.x, m.y - (player.y - 24)) < 32) {
         hit = true;
-        if (m.kind === 'cream') {
-          // 🍦 생크림 세례 — 기지로 날려보내진 않지만 손에 든 케이크를 놓친다
+        if (m.kind === 'cream' || m.kind === 'jam') {
+          // 🍦 생크림 · 🍯 잼 방울 세례 — 기지로 날려보내지진 않지만 손에 든 아이템을 놓친다
           player.stun = 0.9;
           if (player.carrying) {
             spawns.push({ zoneIdx: player.carrying.zoneIdx ?? ZONES.length - 1, x: player.x, y: player.y, berry: player.carrying });
             player.carrying = null;
           }
           addSparks(m.x, m.y, '#f9a8d4');
-          addFloat(player.x, player.y - 45, '🍦 생크림 세례! 케이크를 놓쳤다', '#f9a8d4');
+          addFloat(player.x, player.y - 45, m.kind === 'jam' ? '🍯 잼 방울 세례! 잼을 놓쳤다' : '🍦 생크림 세례! 케이크를 놓쳤다', '#f9a8d4');
         } else {
           player.stun = 1.2;
           if (player.carrying) {
@@ -1836,6 +1924,7 @@
       return !hit && m.life > 0;
     });
 
+    jamTraps = jamTraps.filter((t) => (t.life -= dt) > 0);
     floats = floats.filter((f) => { f.y -= 30 * dt; f.life -= dt; return f.life > 0; });
     sparks = sparks.filter((s) => { s.x += s.vx * dt; s.y += s.vy * dt; s.life -= dt; return s.life > 0; });
     updateUI();
@@ -2017,6 +2106,7 @@
   function drawItem(imgKey, x, y, size, bob = 0) {
     if (imgKey === 'cupcake') drawCupcake(x, y, size, bob);
     else if (CAKE_IMGS.includes(imgKey)) drawCakeItem(x, y, size, imgKey, bob);
+    else if (JAM_IMGS.includes(imgKey)) drawJamJar(x, y, size, imgKey, bob);
     else if (imgKey.startsWith('milk_')) drawMilkBottle(x, y, size, imgKey, bob);
     else drawSprite(imgs[imgKey], x, y, size, 1, bob);
   }
@@ -2110,6 +2200,148 @@
   }
 
 
+  // ══════════════ 🍯 딸기잼 공방 구역 배경 · 간판 ══════════════
+  function drawJamSign(bx, by) {
+    ctx.save();
+    ctx.fillStyle = 'rgba(0,0,0,0.24)';
+    ctx.beginPath(); ctx.ellipse(bx, by + 4, 24, 8, 0, 0, Math.PI * 2); ctx.fill();
+    // 나무 기둥
+    ctx.fillStyle = '#7f1d1d'; ctx.strokeStyle = '#450a0a'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.roundRect(bx - 6, by - 34, 12, 38, 3); ctx.fill(); ctx.stroke();
+    // 유리 간판
+    const bw = 204, bh = 54, lx = bx - bw / 2, ly = by - 92;
+    const g = ctx.createLinearGradient(0, ly, 0, ly + bh);
+    g.addColorStop(0, '#fff1f2'); g.addColorStop(1, '#fecdd3');
+    ctx.fillStyle = g; ctx.strokeStyle = '#e11d48'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.roundRect(lx, ly, bw, bh, 14); ctx.fill(); ctx.stroke();
+    // 병뚜껑 장식
+    ctx.fillStyle = '#f59e0b'; ctx.strokeStyle = '#b45309'; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.roundRect(bx - 28, ly - 9, 56, 10, 4); ctx.fill(); ctx.stroke();
+    // 유리 광택
+    ctx.fillStyle = 'rgba(255,255,255,0.65)';
+    ctx.beginPath(); ctx.roundRect(lx + 8, ly + 8, 6, bh - 16, 3); ctx.fill();
+    ctx.textAlign = 'center';
+    ctx.font = 'bold 17px sans-serif'; ctx.fillStyle = '#9f1239';
+    ctx.fillText('🍯 딸기잼 공방', bx, ly + 27);
+    ctx.font = 'bold 11px sans-serif'; ctx.fillStyle = '#be123c';
+    ctx.fillText('🍓 수제 · 🍯 황금 · 👑 로얄', bx, ly + 44);
+    ctx.restore();
+  }
+
+  function drawJamZoneBg(z, tile) {
+    const w = z.x1 - z.x0;
+    // 루비빛 딸기잼 바닥
+    const g = ctx.createLinearGradient(z.x0, 0, z.x1, WORLD_H);
+    g.addColorStop(0, '#c2134a'); g.addColorStop(0.55, '#a3123f'); g.addColorStop(1, '#881337');
+    ctx.fillStyle = g; ctx.fillRect(z.x0, 0, w, WORLD_H);
+    // 잼 타일 격자
+    for (let x = z.x0; x < z.x1; x += tile) {
+      const ww = Math.min(tile, z.x1 - x);
+      for (let y = 0; y < WORLD_H; y += tile) {
+        const odd = (Math.floor((x - z.x0) / tile) + Math.floor(y / tile)) % 2 === 0;
+        ctx.fillStyle = odd ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.10)';
+        ctx.fillRect(x, y, ww + 0.5, tile + 0.5);
+      }
+    }
+    // 잼 속 딸기 조각 패턴
+    for (let i = 0; i < 120; i++) {
+      const px = z.x0 + 16 + ((i * 149.3) % Math.max(1, w - 32));
+      const py = 46 + ((i * 83.7) % 556);
+      ctx.save(); ctx.translate(px, py); ctx.rotate((i % 9) * 0.7);
+      ctx.fillStyle = i % 3 === 0 ? 'rgba(255,205,222,0.55)' : 'rgba(255,255,255,0.16)';
+      ctx.beginPath(); ctx.ellipse(0, 0, 4.6, 2.6, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
+    // 유리병 반짝임(비스듬한 광택 줄)
+    for (let i = 0; i < 22; i++) {
+      const px = z.x0 + 34 + ((i * 211.7) % Math.max(1, w - 68));
+      const py = 74 + ((i * 137.3) % 512);
+      ctx.save(); ctx.translate(px, py); ctx.rotate(-0.7);
+      const lg = ctx.createLinearGradient(-18, 0, 18, 0);
+      lg.addColorStop(0, 'rgba(255,255,255,0)');
+      lg.addColorStop(0.5, 'rgba(255,255,255,0.42)');
+      lg.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = lg;
+      ctx.beginPath(); ctx.roundRect(-18, -3, 36, 6, 3); ctx.fill();
+      ctx.restore();
+    }
+    // 위·아래 유리 테두리
+    ctx.fillStyle = 'rgba(255,255,255,0.20)';
+    ctx.fillRect(z.x0, 0, w, 18);
+    ctx.fillRect(z.x0, WORLD_H - 18, w, 18);
+    // 반짝이는 설탕 결정
+    const tsec = performance.now() / 700;
+    for (let i = 0; i < 44; i++) {
+      const px = z.x0 + 20 + ((i * 173.1) % Math.max(1, w - 40));
+      const py = 40 + ((i * 97.9) % 600);
+      const tw = 0.55 + 0.45 * Math.sin(tsec + i);
+      ctx.globalAlpha = 0.45 * tw;
+      ctx.fillStyle = '#ffe4ec';
+      ctx.beginPath(); ctx.arc(px, py, 1.4 + 2.2 * tw, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    // 입구 위 잼 방울 가랜드
+    const gy = 44;
+    ctx.strokeStyle = '#fda4af'; ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    for (let x = z.x0 + 16; x <= z.x1 - 16; x += 8) {
+      const yy = gy + Math.sin((x - z.x0) / 54) * 6;
+      if (x === z.x0 + 16) ctx.moveTo(x, yy); else ctx.lineTo(x, yy);
+    }
+    ctx.stroke();
+    for (let x = z.x0 + 30; x < z.x1 - 24; x += 56) {
+      const yy = gy + Math.sin((x - z.x0) / 54) * 6;
+      ctx.fillStyle = 'rgba(255,255,255,0.75)';
+      ctx.beginPath(); ctx.ellipse(x, yy + 12, 6, 9, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(190,18,60,0.55)';
+      ctx.beginPath(); ctx.ellipse(x, yy + 12, 3.4, 5.6, 0, 0, Math.PI * 2); ctx.fill();
+    }
+    // 구역 안내 간판
+    drawJamSign(z.x0 + 132, 182);
+  }
+
+  // 🍯 딸기잼 유리병 아이템
+  function drawJamJar(x, y, size, kind, bob = 0) {
+    const pal = {
+      jam_berry: { jam: '#e11d48', deep: '#9f1239', lid: '#f59e0b', glow: 'rgba(244,63,94,0.45)', label: '#fff1f2', mark: '🍓' },
+      jam_gold:  { jam: '#f59e0b', deep: '#b45309', lid: '#a16207', glow: 'rgba(250,204,21,0.55)', label: '#fffbeb', mark: '🍯' },
+      jam_royal: { jam: '#be123c', deep: '#7f1d1d', lid: '#eab308', glow: 'rgba(190,18,60,0.60)', label: '#fef2f2', mark: '👑' }
+    }[kind];
+    if (!pal) return;
+    ctx.save(); ctx.translate(x, y - bob);
+    const s = size / 48; ctx.scale(s, s);
+    // 광채
+    ctx.fillStyle = pal.glow;
+    ctx.beginPath(); ctx.arc(0, -20, 25, 0, Math.PI * 2); ctx.fill();
+    // 유리 몸통
+    ctx.fillStyle = 'rgba(255,255,255,0.88)'; ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 2.2;
+    ctx.beginPath(); ctx.roundRect(-14, -30, 28, 46, 8); ctx.fill(); ctx.stroke();
+    // 잼 내용물
+    ctx.fillStyle = pal.jam;
+    ctx.beginPath(); ctx.roundRect(-11.5, -17, 23, 30, 6); ctx.fill();
+    ctx.fillStyle = pal.deep;
+    ctx.beginPath(); ctx.roundRect(-11.5, 2, 23, 11, 6); ctx.fill();
+    // 유리 하이라이트
+    ctx.fillStyle = 'rgba(255,255,255,0.55)';
+    ctx.beginPath(); ctx.roundRect(-9.2, -26, 4.6, 33, 2.3); ctx.fill();
+    // 라벨
+    ctx.fillStyle = pal.label; ctx.strokeStyle = pal.lid; ctx.lineWidth = 1.4;
+    ctx.beginPath(); ctx.roundRect(-9, -13, 18, 15, 3.5); ctx.fill(); ctx.stroke();
+    ctx.font = '10px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#be123c';
+    ctx.fillText(pal.mark, 0, -1.5);
+    // 뚜껑
+    ctx.fillStyle = pal.lid; ctx.strokeStyle = '#78350f'; ctx.lineWidth = 1.8;
+    ctx.beginPath(); ctx.roundRect(-11, -36, 22, 8, 3); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,255,255,0.55)'; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.moveTo(-8, -33.6); ctx.lineTo(8, -33.6); ctx.stroke();
+    // 반짝임
+    ctx.fillStyle = 'rgba(255,255,255,0.92)';
+    ctx.beginPath(); ctx.arc(7, -20, 1.8, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(-3, 8, 1.4, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+
+
   // ⬜ 기지 뒤쪽(기지 왼쪽 바깥) 하얀색 자유 건축 땅
   function drawWhiteLand() {
     const x0 = -WHITE_W, x1 = 0;
@@ -2195,6 +2427,8 @@
     ZONES.forEach((z) => {
       if (z.cake) {
         drawCakeZoneBg(z, tile);
+      } else if (z.jam) {
+        drawJamZoneBg(z, tile);
       } else if (z.berry && !z.img.startsWith('milk_') && z.img !== 'cupcake') {
         ctx.fillStyle = '#5c3a21';
         ctx.fillRect(z.x0, 0, z.x1 - z.x0, WORLD_H);
@@ -2241,7 +2475,7 @@
       ctx.fillStyle = 'rgba(255,255,255,0.88)';
       ctx.strokeStyle = 'rgba(0,0,0,0.65)'; ctx.lineWidth = 3;
       ctx.font = 'bold 14px sans-serif'; ctx.textAlign = 'left';
-      const zLabel = z.cake ? `${z.name} (최고 +${fmt(zoneMaxInc(z))}/초)` : (z.inc ? `${z.name} (+${fmt(z.inc)}/초)` : z.name);
+      const zLabel = (z.cake || z.jam) ? `${z.name} (최고 +${fmt(zoneMaxInc(z))}/초)` : (z.inc ? `${z.name} (+${fmt(z.inc)}/초)` : z.name);
       ctx.strokeText(zLabel, z.x0 + 14, 34); ctx.fillText(zLabel, z.x0 + 14, 34);
     });
 
@@ -2296,6 +2530,42 @@
       if (player.base[i]) drawItem(player.base[i].img, bx, by, 42);
     }
 
+
+    // 🍯 바닥에 깔린 딸기잼 트랩 (밟으면 20초간 속도 Lv.1)
+    jamTraps.forEach((t) => {
+      const fade = Math.max(0.25, Math.min(1, t.life / 1.2));
+      ctx.save();
+      // 끈적한 잼 웅덩이 (불규칙 물결)
+      ctx.globalAlpha = 0.9 * fade;
+      ctx.fillStyle = '#9f1239';
+      ctx.beginPath();
+      for (let i = 0; i <= 14; i++) {
+        const a = (i / 14) * Math.PI * 2;
+        const rr = t.r * (0.82 + 0.18 * Math.sin(a * 3 + t.seed));
+        const px = t.x + Math.cos(a) * rr;
+        const py = t.y + Math.sin(a) * rr * 0.6;
+        if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      }
+      ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#e11d48';
+      ctx.beginPath(); ctx.ellipse(t.x, t.y - 1, t.r * 0.74, t.r * 0.42, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#fb7185';
+      ctx.beginPath(); ctx.ellipse(t.x + t.r * 0.16, t.y - 2, t.r * 0.34, t.r * 0.18, 0, 0, Math.PI * 2); ctx.fill();
+      // 윤기 하이라이트
+      ctx.fillStyle = 'rgba(255,255,255,0.55)';
+      ctx.beginPath(); ctx.ellipse(t.x - t.r * 0.3, t.y - t.r * 0.16, t.r * 0.2, t.r * 0.09, -0.5, 0, Math.PI * 2); ctx.fill();
+      // 위험 표시
+      ctx.globalAlpha = Math.min(1, 0.5 + fade);
+      ctx.textAlign = 'center';
+      ctx.font = `bold ${Math.round(t.r * 0.8)}px sans-serif`;
+      ctx.fillStyle = 'rgba(255,255,255,0.95)';
+      ctx.strokeStyle = 'rgba(120,10,40,0.85)'; ctx.lineWidth = 3;
+      const mark = `${Math.sin(t.life * 6 + t.seed) > 0 ? '⚠️' : '🍓'}`;
+      ctx.strokeText(mark, t.x, t.y + t.r * 0.2);
+      ctx.fillText(mark, t.x, t.y + t.r * 0.2);
+      ctx.restore();
+    });
+
     const drawables = [];
     // 🪵 설치된 블럭 (앞쪽 행이 뒤를 덮도록 gy 순서로)
     if (blocks.length) {
@@ -2331,7 +2601,7 @@
         ctx.beginPath(); ctx.ellipse(g.x, g.y + 4, g.isBoss ? 34 : 26, 10, 0, 0, Math.PI * 2); ctx.fill();
         drawSprite(imgs.guard, g.x, g.y, g.isBoss ? 96 : 74, g.dir, g.stun > 0 ? 0 : Math.abs(Math.sin(g.walk)) * 4);
         ctx.font = 'bold 15px sans-serif'; ctx.textAlign = 'center';
-        const gState = g.stun > 0 ? `😵 ${Math.ceil(g.stun)}s` : (g.isBoss ? (g.bossType === 'chef' ? '👨‍🍳 BOSS' : '👑 BOSS') : (g.awake ? '🚨' : '💤'));
+        const gState = g.stun > 0 ? `😵 ${Math.ceil(g.stun)}s` : (g.isBoss ? (g.bossType === 'chef' ? '👨‍🍳 BOSS' : (g.bossType === 'jam' ? '🍯 BOSS' : '👑 BOSS')) : (g.awake ? '🚨' : '💤'));
         ctx.fillText(gState, g.x, g.y - (g.isBoss ? 86 : 68));
       } else if (d.kind === 'other') {
         const o = d.data;
@@ -2363,6 +2633,12 @@
         ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'center';
         ctx.fillStyle = '#4ade80'; ctx.strokeStyle = 'rgba(0,0,0,0.75)'; ctx.lineWidth = 3;
         ctx.strokeText(myNick, player.x, player.y - 72 - bob - pz); ctx.fillText(myNick, player.x, player.y - 72 - bob - pz);
+        if (player.jamSlowTimer > 0) {
+          const st = `🍯 잼 끈적! ${Math.ceil(player.jamSlowTimer)}s (속도 Lv.1)`;
+          ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'center';
+          ctx.fillStyle = '#f9a8d4'; ctx.strokeStyle = 'rgba(0,0,0,0.75)'; ctx.lineWidth = 3;
+          ctx.strokeText(st, player.x, player.y - 88 - bob - pz); ctx.fillText(st, player.x, player.y - 88 - bob - pz);
+        }
         if (myChat.text && Date.now() - myChat.ts < 4500) {
           drawSpeechBubble(player.x, player.y - 96 - bob - pz, myChat.text);
         }
@@ -2628,6 +2904,109 @@
   bagBtn.onclick = () => { renderBag(); bagModal.classList.remove('hidden'); };
   closeBagBtn.onclick = () => bagModal.classList.add('hidden');
 
+  // ══════════════ 📖 딸기 도감 ══════════════
+  const DEX_KEY = 'ns_on_dex';
+  const DEX_CATALOG = (() => {
+    const out = [];
+    ZONES.forEach((z, zi) => {
+      if (!z.berry) return;
+      zoneItems(z).forEach((it) => out.push({ name: it.name, img: it.img, inc: it.inc, zone: z.name, zoneIdx: zi }));
+    });
+    return out;
+  })();
+  let dexData = {};
+  try {
+    const rawDex = JSON.parse(localStorage.getItem(DEX_KEY) || '{}');
+    dexData = (rawDex && typeof rawDex === 'object' && !Array.isArray(rawDex)) ? rawDex : {};
+  } catch { dexData = {}; }
+  const dexBtn = document.getElementById('dexBtn');
+  const dexModal = document.getElementById('dexModal');
+  const dexGridEl = document.getElementById('dexGrid');
+  const dexProgressTxt = document.getElementById('dexProgressTxt');
+  const dexProgressFill = document.getElementById('dexProgressFill');
+  const closeDexBtn = document.getElementById('closeDexBtn');
+
+  function dexSave() { try { localStorage.setItem(DEX_KEY, JSON.stringify(dexData)); } catch {} }
+  function dexHas(name) { return (Number(dexData[name]) || 0) > 0; }
+  function dexCount() { return DEX_CATALOG.filter((it) => dexHas(it.name)).length; }
+  function dexOwnedItems() { return player.base.concat(player.bag); }
+  function updateDexBtn() {
+    if (!dexBtn) return;
+    const got = dexCount(), total = DEX_CATALOG.length;
+    dexBtn.textContent = `📖도감(${got}/${total})`;
+    dexBtn.style.background = (got >= total && total > 0)
+      ? 'linear-gradient(135deg, #fbbf24, #f59e0b)'
+      : 'linear-gradient(135deg, #8b5cf6, #6d28d9)';
+  }
+  // 아이템을 새로 모았을 때(훔쳐서 기지·가방에 넣었을 때) 도감에 누적 기록
+  function dexRegister(item, times = 1) {
+    if (!item || !item.name) return;
+    dexData[item.name] = (Number(dexData[item.name]) || 0) + times;
+    dexSave();
+    updateDexBtn();
+  }
+  // 이미 기지·가방에 있던 아이템은 최소 1회로 해금
+  function dexScanOwned() {
+    let changed = false;
+    dexOwnedItems().forEach((it) => {
+      if (!it || !it.name) return;
+      if (!(Number(dexData[it.name]) > 0)) { dexData[it.name] = 1; changed = true; }
+    });
+    if (changed) dexSave();
+    updateDexBtn();
+  }
+  // 카드용 캔버스 미니 아이콘(게임과 같은 그림으로 그린다)
+  function dexCardIcon(it, px) {
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const c = document.createElement('canvas');
+    c.width = Math.round(px * dpr); c.height = Math.round(px * dpr);
+    c.style.width = px + 'px'; c.style.height = px + 'px';
+    const g = c.getContext('2d');
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const mainCtx = ctx;
+    ctx = g;
+    try {
+      const isSprite = (it.img === 'berry' || it.img === 'gold');
+      const size = px * (isSprite ? 0.86 : 0.72);
+      const cy = px * (isSprite ? 0.86 : 0.74);
+      drawItem(it.img, px / 2, cy, size, 0);
+    } catch { /* 이미지 미로드 등 */ } finally { ctx = mainCtx; }
+    return c;
+  }
+  function renderDex() {
+    dexScanOwned();
+    const total = DEX_CATALOG.length, got = dexCount();
+    const pct = Math.round((got / Math.max(1, total)) * 100);
+    dexProgressTxt.textContent = `수집률 ${got} / ${total}종 (${pct}%)`;
+    dexProgressFill.style.width = `${(got / Math.max(1, total)) * 100}%`;
+    dexGridEl.innerHTML = '';
+    DEX_CATALOG.forEach((it) => {
+      const n = Number(dexData[it.name]) || 0;
+      const card = document.createElement('div');
+      card.className = 'dex-card ' + (n > 0 ? 'on' : 'locked');
+      if (n > 0) {
+        card.appendChild(dexCardIcon(it, 48));
+        const nm = document.createElement('div'); nm.className = 'dex-name'; nm.textContent = it.name;
+        const zn = document.createElement('div'); zn.className = 'dex-zone'; zn.textContent = it.zone;
+        const inc = document.createElement('div'); inc.className = 'dex-inc'; inc.textContent = `+${fmt(it.inc)}/초`;
+        const pr = document.createElement('div'); pr.className = 'dex-price'; pr.textContent = `💰 ${fmt(Math.max(50, it.inc * 20))}원`;
+        const cnt = document.createElement('div'); cnt.className = 'dex-cnt'; cnt.textContent = `×${n}회 수집`;
+        card.append(nm, zn, inc, pr, cnt);
+      } else {
+        const lk = document.createElement('div'); lk.className = 'dex-lock'; lk.textContent = '🔒';
+        const q = document.createElement('div'); q.className = 'dex-name'; q.textContent = '???';
+        const zn = document.createElement('div'); zn.className = 'dex-zone'; zn.textContent = `📍 ${it.zone}`;
+        const hint = document.createElement('div'); hint.className = 'dex-price'; hint.textContent = '여기서 나와요';
+        card.append(lk, q, zn, hint);
+      }
+      dexGridEl.appendChild(card);
+    });
+  }
+  if (dexBtn) dexBtn.onclick = () => { renderDex(); dexModal.classList.remove('hidden'); };
+  if (closeDexBtn) closeDexBtn.onclick = () => dexModal.classList.add('hidden');
+  updateDexBtn();
+
+
   function renderShop() {
     shopContentEl.innerHTML = '';
     if (player.bag.length === 0) {
@@ -2824,6 +3203,7 @@
         } else if (topic.includes('/gift')) {
           if (data.to === myNick && data.item) {
             player.bag.push(data.item);
+            dexRegister(data.item);
             addFloat(player.x, player.y - 55, `🎁 ${data.from}님이 [${data.item.name}] 선물!`, '#4ade80');
             updateUI();
           }
@@ -2846,6 +3226,7 @@
               player.base.sort((a, b) => a.inc - b.inc);
               if (data.item.inc > player.base[0].inc) player.base[0] = data.item;
             }
+            dexRegister(data.item);
             addFloat(player.x, player.y - 50, `🎁 쟁탈 성공! [${data.item.name}] 기지에 추가!`, '#4ade80');
           }
         } else if (topic.includes('/hit/')) {
