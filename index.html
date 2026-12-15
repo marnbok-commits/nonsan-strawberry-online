@@ -193,8 +193,10 @@
     <button class="bk sel" data-kind="wood">🪵 나무</button>
     <button class="bk" data-kind="stone">🪨 돌</button>
     <button class="bk" data-kind="fence">🍓 울타리</button>
+    <button class="bk" data-kind="wall">🧱 벽</button>
     <button class="bk" data-kind="eraser">🗑️ 지우개</button>
     <button class="bk" id="buildQuickBtn">🪵 바로설치</button>
+    <button class="bk" id="buildWallRestoreBtn">🔄 벽복구</button>
     <button class="bk danger" id="buildClearBtn">❌ 전체삭제</button>
     <button class="bk" id="buildCloseBtn">✕</button>
   </div>
@@ -341,6 +343,7 @@
   const buildBarEl = document.getElementById('buildBar');
   const buildQuickBtn = document.getElementById('buildQuickBtn');
   const buildClearBtn = document.getElementById('buildClearBtn');
+  const buildWallRestoreBtn = document.getElementById('buildWallRestoreBtn');
   const buildCloseBtn = document.getElementById('buildCloseBtn');
   const adminModal = document.getElementById('adminModal');
   const adminCodeBtn = document.getElementById('adminCodeBtn');
@@ -503,15 +506,24 @@
   const BTILE = 48;          // 블럭 한 칸 크기(px)
   const BLOCK_STAND = 18;    // 블럭 위에 섰을 때 발밑 높이
   const BLOCK_RISE = 24;     // 블럭 윗면이 솟아 보이는 높이(그리기용)
+  const BLOCK_WALL_H = 70;   // 🧱 벽 높이 — 점프 최고점(약 59px)보다 높아서 밟고 넘을 수 없음
+  const BLOCK_WALL_RISE = 62;// 🧱 벽을 그릴 때 솟는 높이
   const STEP_UP = 6;         // 이 정도 높이차는 그냥 걸어 올라감
   const ADMIN_CODE = 'aipooh';
   const FLY_Z = 48;          // 날 때 떠 있는 높이
   const BLOCK_KINDS = {
-    wood:  { name: '나무블럭',   solid: true },
-    stone: { name: '돌블럭',     solid: true },
-    fence: { name: '딸기울타리', solid: true }
+    wood:  { name: '나무블럭',   solid: true, h: BLOCK_STAND },
+    stone: { name: '돌블럭',     solid: true, h: BLOCK_STAND },
+    fence: { name: '딸기울타리', solid: true, h: BLOCK_STAND },
+    wall:  { name: '성벽',      solid: true, h: BLOCK_WALL_H }
   };
   let blocks = [], blockIndex = new Map();
+
+  // ── 기본 맵 벽(테두리 담장) — 🗑️ 지우개로 48px 칸 단위로 허물 수 있음 ──
+  const MW_OUT = 240;        // 벽을 허물고 나갈 수 있는 맵 바깥 여유 폭
+  const MWALL_RISE = 46;     // 테두리 벽을 그릴 때 솟는 높이
+  const GW = Math.ceil(WORLD_W / BTILE), GH = Math.ceil(WORLD_H / BTILE);
+  let removedWalls = new Set();
   let buildMode = false, buildKind = 'wood';
   let isAdmin = localStorage.getItem('ns_builder_admin') === '1';
   const flyBtn = document.getElementById('flyBtn');
@@ -528,6 +540,16 @@
       .filter((b) => b && BLOCK_KINDS[b.kind] && b.gx >= 0 && b.gy >= 0 && b.gx * BTILE < WORLD_W && b.gy * BTILE < WORLD_H)
       .map((b) => ({ gx: b.gx | 0, gy: b.gy | 0, kind: b.kind }));
     reindexBlocks();
+  }
+
+  // ── 기본 맵 벽 저장/복구 ──
+  function wkey(gx, gy) { return gx + ',' + gy; }
+  function wallsKey() { return 'ns_on_walls_' + roomCode; }
+  function saveWalls() { try { localStorage.setItem(wallsKey(), JSON.stringify([...removedWalls])); } catch {} }
+  function loadWalls() {
+    let arr = [];
+    try { arr = JSON.parse(localStorage.getItem(wallsKey()) || '[]'); } catch { arr = []; }
+    removedWalls = new Set((Array.isArray(arr) ? arr : []).filter((k) => typeof k === 'string'));
   }
 
   function publishBlocks(payload) {
@@ -563,6 +585,39 @@
     blocks = []; reindexBlocks(); saveBlocks();
     if (broadcast) publishBlocks({ type: 'clear' });
   }
+
+  // ── 기본 맵 벽(테두리) ──
+  function isBorderCell(gx, gy) { return gx === 0 || gy === 0 || gx === GW - 1 || gy === GH - 1; }
+  function hasMapWall(gx, gy) { return isBorderCell(gx, gy) && !removedWalls.has(wkey(gx, gy)); }
+  function removeMapWall(gx, gy, broadcast = true) {
+    if (!isBorderCell(gx, gy) || removedWalls.has(wkey(gx, gy))) return false;
+    removedWalls.add(wkey(gx, gy));
+    saveWalls();
+    if (broadcast) publishBlocks({ type: 'wallDel', gx, gy });
+    return true;
+  }
+  function restoreMapWalls(broadcast = true) {
+    if (!removedWalls.size) return 0;
+    const n = removedWalls.size;
+    removedWalls = new Set(); saveWalls();
+    if (broadcast) publishBlocks({ type: 'wallRestore' });
+    return n;
+  }
+  function mapWallBlockedAt(x, y) {
+    const r = 16;
+    const gx0 = Math.max(0, Math.floor((x - r) / BTILE)), gx1 = Math.min(GW - 1, Math.floor((x + r) / BTILE));
+    const gy0 = Math.max(0, Math.floor((y - r) / BTILE)), gy1 = Math.min(GH - 1, Math.floor((y + r) / BTILE));
+    for (let gy = gy0; gy <= gy1; gy++) {
+      for (let gx = gx0; gx <= gx1; gx++) {
+        if (!hasMapWall(gx, gy)) continue;
+        const rx0 = gx * BTILE, ry0 = gy * BTILE;
+        const nx = Math.max(rx0, Math.min(x, rx0 + BTILE));
+        const ny = Math.max(ry0, Math.min(y, ry0 + BTILE));
+        if ((x - nx) * (x - nx) + (y - ny) * (y - ny) < r * r) return true;
+      }
+    }
+    return false;
+  }
   function applyBlockMsg(data) {
     if (!data || data.from === myId) return;
     if (data.type === 'set' && Number.isFinite(data.gx) && Number.isFinite(data.gy)) {
@@ -571,8 +626,12 @@
       removeBlock(data.gx, data.gy, false);
     } else if (data.type === 'clear') {
       blocks = []; reindexBlocks(); saveBlocks();
+    } else if (data.type === 'wallDel' && Number.isFinite(data.gx) && Number.isFinite(data.gy)) {
+      if (isBorderCell(data.gx | 0, data.gy | 0)) { removedWalls.add(wkey(data.gx | 0, data.gy | 0)); saveWalls(); }
+    } else if (data.type === 'wallRestore') {
+      removedWalls = new Set(); saveWalls();
     } else if (data.type === 'req') {
-      if (isAdmin) publishBlocks({ type: 'sync', list: blocks.map((b) => [b.gx, b.gy, b.kind]) });
+      if (isAdmin) publishBlocks({ type: 'sync', list: blocks.map((b) => [b.gx, b.gy, b.kind]), walls: [...removedWalls] });
     } else if (data.type === 'sync' && Array.isArray(data.list)) {
       const map = new Map();
       blocks.forEach((b) => map.set(bkey(b.gx, b.gy), b));
@@ -580,8 +639,9 @@
         if (Array.isArray(r) && BLOCK_KINDS[r[2]]) map.set(bkey(r[0] | 0, r[1] | 0), { gx: r[0] | 0, gy: r[1] | 0, kind: r[2] });
       });
       blocks = [...map.values()];
-      reindexBlocks(); saveBlocks();
-      addFloat(player.x, player.y - 50, `🪵 블럭 ${blocks.length}칸 동기화`, '#fbbf24');
+      if (Array.isArray(data.walls)) removedWalls = new Set(data.walls.filter((k) => typeof k === 'string'));
+      reindexBlocks(); saveBlocks(); saveWalls();
+      addFloat(player.x, player.y - 50, `🪵 블럭 ${blocks.length}칸 · 🧱 허문 벽 ${removedWalls.size}칸 동기화`, '#fbbf24');
     }
   }
 
@@ -592,7 +652,8 @@
     applyAdminUI();
     if (isAdmin) {
       loadBlocks();
-      addFloat(player.x, player.y - 50, '🔑 제작자 모드 ON — 🪵🪽 버튼!', '#fde047');
+      loadWalls();
+      addFloat(player.x, player.y - 50, '🔑 제작자 모드 ON — 🪵🧱🪽 버튼!', '#fde047');
     }
   }
   function applyAdminUI() {
@@ -639,7 +700,9 @@
 
   // ── 블럭 높이/충돌 ──
   function supportHeightAt(x, y) {
-    return blockAt(Math.floor(x / BTILE), Math.floor(y / BTILE)) ? BLOCK_STAND : 0;
+    const b = blockAt(Math.floor(x / BTILE), Math.floor(y / BTILE));
+    if (!b || !BLOCK_KINDS[b.kind]) return 0;
+    return BLOCK_KINDS[b.kind].h || BLOCK_STAND;
   }
   function wallBlockedAt(x, y, feetZ) {
     const r = 15;
@@ -649,7 +712,8 @@
       for (let gx = gx0; gx <= gx1; gx++) {
         const b = blockAt(gx, gy);
         if (!b || !BLOCK_KINDS[b.kind]) continue;
-        if (feetZ + STEP_UP >= BLOCK_STAND) continue;   // 발이 블럭 높이면 넘어갈 수 있음
+        const bh = BLOCK_KINDS[b.kind].h || BLOCK_STAND;
+        if (feetZ + STEP_UP >= bh) continue;            // 발이 그 블럭 높이만큼 오르면 넘어갈 수 있음
         const rx0 = gx * BTILE, ry0 = gy * BTILE;
         const nx = Math.max(rx0, Math.min(x, rx0 + BTILE));
         const ny = Math.max(ry0, Math.min(y, ry0 + BTILE));
@@ -659,14 +723,14 @@
     return false;
   }
   function movePlayer(dx, dy) {
-    let nx = Math.max(36, Math.min(WORLD_W - 36, player.x + dx));
-    let ny = Math.max(48, Math.min(WORLD_H - 48, player.y + dy));
-    if (player.flying) { player.x = nx; player.y = ny; return; }   // 날면 자유 이동
+    let nx = Math.max(-MW_OUT + 40, Math.min(WORLD_W + MW_OUT - 40, player.x + dx));
+    let ny = Math.max(-MW_OUT + 40, Math.min(WORLD_H + MW_OUT - 40, player.y + dy));
+    if (player.flying) { player.x = nx; player.y = ny; return; }   // 날면 벽도 그냥 통과
     const feet = player.z || 0;
     const inside = !!blockAt(Math.floor(player.x / BTILE), Math.floor(player.y / BTILE));
-    if (inside) { player.x = nx; player.y = ny; return; }           // 끼었으면 빠져나오게
-    if (!wallBlockedAt(nx, player.y, feet)) player.x = nx;          // 좌우 슬라이딩
-    if (!wallBlockedAt(player.x, ny, feet)) player.y = ny;
+    if (inside || mapWallBlockedAt(player.x, player.y)) { player.x = nx; player.y = ny; return; }   // 끼었으면 빠져나오게
+    if (!wallBlockedAt(nx, player.y, feet) && !mapWallBlockedAt(nx, player.y)) player.x = nx;        // 좌우 슬라이딩
+    if (!wallBlockedAt(player.x, ny, feet) && !mapWallBlockedAt(player.x, ny)) player.y = ny;
   }
 
   // ── 설치 입력 ──
@@ -682,8 +746,22 @@
     return { gx: Math.floor((p.x + cam.x) / BTILE), gy: Math.floor((p.y + cam.y) / BTILE) };
   }
   function handleBuildTap(gx, gy) {
-    if (buildKind === 'eraser') { removeBlock(gx, gy); return; }
+    const borderWall = hasMapWall(gx, gy);
+    if (buildKind === 'eraser') {
+      if (removeBlock(gx, gy)) { addFloat(player.x, player.y - 50, '🗑️ 블럭 철거!', '#fca5a5'); return; }
+      if (borderWall && removeMapWall(gx, gy)) {
+        addSparks(gx * BTILE + BTILE / 2, gy * BTILE + BTILE / 2, '#fbbf24');
+        addFloat(player.x, player.y - 50, '🔨 기본 맵 벽 허물기!', '#fca5a5');
+        return;
+      }
+      addFloat(player.x, player.y - 50, '지울 블럭·벽이 없어요', '#fde047');
+      return;
+    }
     if (blockAt(gx, gy)) { removeBlock(gx, gy); return; }   // 있는 칸을 다시 누르면 철거
+    if (isBorderCell(gx, gy)) {
+      addFloat(player.x, player.y - 50, borderWall ? '맵 테두리 벽 — 🗑️ 지우개로 허물 수 있어요' : '맵 테두리 칸엔 설치할 수 없어요', '#fde047');
+      return;
+    }
     const ccx = (gx + 0.5) * BTILE, ccy = (gy + 0.5) * BTILE;
     if (Math.hypot(ccx - player.x, ccy - player.y) < 30) {
       addFloat(player.x, player.y - 50, '내가 서 있는 칸엔 놓을 수 없어요', '#fde047');
@@ -695,13 +773,98 @@
     const kind = buildKind === 'eraser' ? 'wood' : buildKind;
     const gx = Math.floor(player.x / BTILE) + player.dir;
     const gy = Math.floor(player.y / BTILE);
+    if (isBorderCell(gx, gy)) { addFloat(player.x, player.y - 50, '맵 테두리 칸엔 설치할 수 없어요', '#fde047'); return; }
     if (blockAt(gx, gy)) { addFloat(player.x, player.y - 50, '앞에 이미 블럭이 있어요', '#fde047'); return; }
-    if (placeBlock(gx, gy, kind)) addFloat(player.x, player.y - 50, '🪵 바로 설치!', '#fbbf24');
+    if (placeBlock(gx, gy, kind)) addFloat(player.x, player.y - 50, kind === 'wall' ? '🧱 벽 바로 설치!' : '🪵 바로 설치!', '#fbbf24');
   }
 
   // ── 그리기 ──
+  // 🧱 벽돌 담장 (벽 블럭 · 맵 테두리 벽 공용)
+  function drawBrickWall(px, py, w, h, rise) {
+    const topY = py - rise;
+    const merlonH = Math.max(9, Math.round(rise * 0.24));
+    const faceY = topY + merlonH;
+    const faceH = h + rise - merlonH;
+    ctx.save();
+    ctx.fillStyle = 'rgba(0,0,0,0.32)';
+    ctx.beginPath(); ctx.ellipse(px + w / 2, py + h - 3, w * 0.6, Math.max(7, h * 0.22), 0, 0, Math.PI * 2); ctx.fill();
+
+    // 몸통
+    const g = ctx.createLinearGradient(px, faceY, px + w, py + h);
+    g.addColorStop(0, '#b9602f'); g.addColorStop(0.55, '#8f4220'); g.addColorStop(1, '#6b2d14');
+    ctx.fillStyle = g; ctx.strokeStyle = '#3f1d0d'; ctx.lineWidth = 2.5; ctx.lineJoin = 'round';
+    ctx.beginPath(); ctx.roundRect(px, faceY, w, faceH, 4); ctx.fill(); ctx.stroke();
+
+    // 벽돌 줄눈
+    const brickH = 12;
+    ctx.strokeStyle = 'rgba(255,226,190,0.30)'; ctx.lineWidth = 1.5;
+    for (let by = faceY + brickH; by < py + h - 3; by += brickH) {
+      ctx.beginPath(); ctx.moveTo(px + 2, by); ctx.lineTo(px + w - 2, by); ctx.stroke();
+    }
+    ctx.strokeStyle = 'rgba(255,226,190,0.20)'; ctx.lineWidth = 1.4;
+    let r = 0;
+    for (let by = faceY; by < py + h - 3; by += brickH, r++) {
+      const off = r % 2 === 0 ? 0.5 : 0;
+      for (let bx = px + off * (w / 2); bx < px + w - 1; bx += w / 2) {
+        if (bx <= px + 1) continue;
+        ctx.beginPath(); ctx.moveTo(bx, by + 2); ctx.lineTo(bx, by + brickH - 1); ctx.stroke();
+      }
+    }
+
+    // 성벽 톱니(총안)
+    const mw = w / 3;
+    for (let i = 0; i < 3; i++) {
+      const mx = px + i * mw;
+      const mg = ctx.createLinearGradient(0, topY, 0, faceY + 3);
+      mg.addColorStop(0, '#d9804a'); mg.addColorStop(1, '#8f4220');
+      ctx.fillStyle = mg; ctx.strokeStyle = '#3f1d0d'; ctx.lineWidth = 2.2;
+      ctx.beginPath(); ctx.roundRect(mx + 1.5, topY, mw - 3, merlonH + 5, 2.5); ctx.fill(); ctx.stroke();
+    }
+    // 윗면 하이라이트
+    ctx.strokeStyle = 'rgba(255,238,208,0.5)'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(px + 4, faceY + 2); ctx.lineTo(px + w - 4, faceY + 2); ctx.stroke();
+    // 벽돌 사이 어두운 그림자
+    ctx.fillStyle = 'rgba(0,0,0,0.12)';
+    ctx.fillRect(px + 2, py + h - 8, w - 4, 5);
+    ctx.restore();
+  }
+
+  function drawMapWallCell(gx, gy) {
+    const x = gx * BTILE, y = gy * BTILE;
+    drawBrickWall(x, y, BTILE - 1, BTILE - 1, MWALL_RISE);
+  }
+
+  function drawWallRubble(x, y) {
+    ctx.save();
+    ctx.globalAlpha = 0.75;
+    ctx.fillStyle = '#8a6a4a';
+    [[13, 30, 5], [26, 38, 4], [35, 28, 3.5], [20, 20, 3]].forEach(([ox, oy, rr]) => {
+      ctx.beginPath(); ctx.arc(x + ox, y + oy, rr, 0, Math.PI * 2); ctx.fill();
+    });
+    ctx.globalAlpha = 1;
+    ctx.restore();
+  }
+
+  function drawMapWalls(part) {
+    const vL = cam.x - BTILE, vR = cam.x + W + BTILE;
+    const vT = cam.y - MWALL_RISE - BTILE, vB = cam.y + H + BTILE;
+    for (let gy = 0; gy < GH; gy++) {
+      for (let gx = 0; gx < GW; gx++) {
+        if (!isBorderCell(gx, gy)) continue;
+        const isBottom = gy === GH - 1;
+        if (part === 'front' && !isBottom) continue;
+        if (part === 'back' && isBottom) continue;
+        const x = gx * BTILE, y = gy * BTILE;
+        if (x + BTILE < vL || x > vR || y + BTILE < vT || y > vB) continue;
+        if (hasMapWall(gx, gy)) drawMapWallCell(gx, gy);
+        else drawWallRubble(x, y);
+      }
+    }
+  }
+
   function drawBlockCell(gx, gy, kind) {
     const x = gx * BTILE, y = gy * BTILE;
+    if (kind === 'wall') { drawBrickWall(x + 2, y + 2, BTILE - 4, BTILE - 4, BLOCK_WALL_RISE); return; }
     const X0 = x + 2, BW = BTILE - 4;
     const lidY = y - BLOCK_RISE + 1, lidH = 28;
     const faceY = lidY + lidH, faceH = y + BTILE - 4 - faceY;
@@ -790,19 +953,23 @@
   }
 
   function drawBuildGhost(gx, gy) {
-    if (gx < 0 || gy < 0 || gx * BTILE >= WORLD_W || gy * BTILE >= WORLD_H) return;
+    if (gx < -2 || gy < -2 || gx * BTILE > WORLD_W + BTILE || gy * BTILE > WORLD_H + BTILE) return;
     const x = gx * BTILE, y = gy * BTILE;
-    const exists = !!blockAt(gx, gy);
+    const border = isBorderCell(gx, gy);
+    const exists = border ? hasMapWall(gx, gy) : !!blockAt(gx, gy);
+    const isErase = buildKind === 'eraser';
+    const rise = (border || buildKind === 'wall') ? (border ? MWALL_RISE : BLOCK_WALL_RISE) : BLOCK_RISE;
     ctx.save();
     ctx.setLineDash([7, 5]); ctx.lineWidth = 3;
-    const isErase = buildKind === 'eraser';
-    ctx.strokeStyle = isErase ? 'rgba(248,113,113,0.95)' : (exists ? 'rgba(251,191,36,0.95)' : 'rgba(74,222,128,0.95)');
+    ctx.strokeStyle = isErase ? 'rgba(248,113,113,0.95)' : (exists ? 'rgba(251,191,36,0.95)' : (buildKind === 'wall' ? 'rgba(251,146,60,0.95)' : 'rgba(74,222,128,0.95)'));
     ctx.fillStyle = isErase ? 'rgba(248,113,113,0.16)' : 'rgba(74,222,128,0.16)';
-    ctx.beginPath(); ctx.roundRect(x + 2, y - BLOCK_RISE + 1, BTILE - 4, BTILE + BLOCK_RISE - 5, 7);
+    ctx.beginPath(); ctx.roundRect(x + 2, y - rise + 1, BTILE - 4, BTILE + rise - 5, 7);
     ctx.fill(); ctx.stroke();
     ctx.setLineDash([]);
     ctx.font = 'bold 15px sans-serif'; ctx.textAlign = 'center'; ctx.globalAlpha = 0.9;
-    ctx.fillText(isErase ? '🗑️' : (exists ? '❌' : '🪵'), x + BTILE / 2, y + BTILE / 2 - 2);
+    const mark = isErase ? (border ? '🔨' : '🗑️')
+      : (border ? (exists ? '🔨' : '🚫') : (exists ? '❌' : (buildKind === 'wall' ? '🧱' : '🪵')));
+    ctx.fillText(mark, x + BTILE / 2, y + BTILE / 2 - 2);
     ctx.restore();
   }
 
@@ -850,6 +1017,11 @@
     clearAllBlocks();
     addFloat(player.x, player.y - 50, '❌ 블럭 전체 삭제!', '#fca5a5');
   };
+  buildWallRestoreBtn.onclick = () => {
+    const n = restoreMapWalls();
+    if (n) addFloat(player.x, player.y - 50, `🔄 기본 맵 벽 ${n}칸 복구!`, '#86efac');
+    else addFloat(player.x, player.y - 50, '복구할 벽이 없어요', '#fde047');
+  };
   document.querySelectorAll('#buildBar .bk[data-kind]').forEach((b) => {
     b.onclick = () => {
       buildKind = b.dataset.kind;
@@ -867,6 +1039,7 @@
     handleBuildTap(c.gx, c.gy);
   });
   loadBlocks();
+  loadWalls();
   applyAdminUI();
 
   function upCost() { return Math.floor(50 * Math.pow(1.65, player.spdLv - 1)); }
@@ -1293,8 +1466,8 @@
       player.walk += dt * 14;
     } else player.walk = 0;
 
-    const targetCamX = Math.max(0, Math.min(WORLD_W - W, player.x - W * 0.42));
-    const targetCamY = Math.max(0, Math.min(WORLD_H - H, player.y - H * 0.5));
+    const targetCamX = Math.max(-MW_OUT, Math.min(WORLD_W + MW_OUT - W, player.x - W * 0.42));
+    const targetCamY = Math.max(-MW_OUT, Math.min(WORLD_H + MW_OUT - H, player.y - H * 0.5));
     cam.x += (targetCamX - cam.x) * Math.min(1, dt * 8);
     cam.y += (targetCamY - cam.y) * Math.min(1, dt * 8);
 
@@ -1580,6 +1753,21 @@
     ctx.clearRect(0, 0, W, H);
     ctx.save(); ctx.translate(-cam.x, -cam.y);
 
+    // 🌾 맵 바깥 들판 (테두리 벽을 허물면 이쪽으로 걸어 나갈 수 있음)
+    ctx.fillStyle = '#1f3320';
+    ctx.fillRect(cam.x - 40, cam.y - MWALL_RISE - 90, W + 80, H + MWALL_RISE + 220);
+    ctx.font = '24px sans-serif'; ctx.textAlign = 'center';
+    for (let gy = Math.floor((cam.y - 96) / 96); gy <= Math.ceil((cam.y + H + 96) / 96); gy++) {
+      for (let gx = Math.floor((cam.x - 96) / 96); gx <= Math.ceil((cam.x + W + 96) / 96); gx++) {
+        const dx = gx * 96 + 30, dy = gy * 96 + 46;
+        if (dx >= -BTILE && dx <= WORLD_W + BTILE && dy >= -BTILE && dy <= WORLD_H + BTILE) continue;
+        if (((gx * 3 + gy * 5) % 4 + 4) % 4 !== 0) continue;
+        ctx.globalAlpha = 0.5;
+        ctx.fillText(((gx + gy) % 3 === 0) ? '🌲' : '🌾', dx, dy);
+        ctx.globalAlpha = 1;
+      }
+    }
+
     const tile = 64;
     ZONES.forEach((z) => {
       if (z.berry && !z.img.startsWith('milk_') && z.img !== 'cupcake') {
@@ -1632,8 +1820,7 @@
       ctx.strokeText(zLabel, z.x0 + 14, 34); ctx.fillText(zLabel, z.x0 + 14, 34);
     });
 
-    ctx.fillStyle = '#78350f';
-    ctx.fillRect(0, 0, WORLD_W, 18); ctx.fillRect(0, WORLD_H - 18, WORLD_W, 18);
+    drawMapWalls('back');
     ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 8;
     ctx.beginPath(); ctx.moveTo(SAFE_X, 18); ctx.lineTo(SAFE_X, WORLD_H - 18); ctx.stroke();
 
@@ -1765,6 +1952,8 @@
       }
     });
 
+    drawMapWalls('front');
+
     // 보스 공격 빨간색 조준선 / 타겟원
     telegraphs.forEach((t) => {
       ctx.save();
@@ -1868,6 +2057,7 @@
     client.unsubscribe(`nonsan-sb/${roomCode}/blocks`);
     roomCode = targetRoom;
     loadBlocks();
+    loadWalls();
     others = {};
     client.subscribe(`nonsan-sb/${roomCode}/pos/+`);
     client.subscribe(`nonsan-sb/${roomCode}/hit/${myId}`);
@@ -2086,7 +2276,7 @@
     if (adminCmd) {
       if (adminCmd[1].trim() === ADMIN_CODE) {
         setAdmin(true);
-        pushChat('🔑', '제작자 모드 ON! 🪵 블럭 · 🪽 날기 버튼이 생겼어요.', 'sys');
+        pushChat('🔑', '제작자 모드 ON! 🪵 블럭 · 🧱 벽 · 🪽 날기 버튼이 생겼어요.', 'sys');
       } else {
         pushChat('🔑', '코드가 맞지 않아요. /admin aipooh 로 다시 시도하세요.', 'sys');
       }
@@ -2173,6 +2363,7 @@
       client.subscribe(`nonsan-sb/${roomCode}/chat`);
       client.subscribe(`nonsan-sb/${roomCode}/blocks`);
       loadBlocks();
+      loadWalls();
       setTimeout(() => publishBlocks({ type: 'req' }), 900);
       friends.forEach((fn) => client.subscribe(`nonsan-sb/presence/${encodeURIComponent(fn)}`));
       startGame();
