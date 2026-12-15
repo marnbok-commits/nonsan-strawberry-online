@@ -177,7 +177,7 @@
   </div>
 
   <div class="hud-btns">
-    <div class="joy-pad" id="joyPad"><div class="joy-knob" id="joyKnob"></div></div>
+    <div class="joy-pad" id="joyPad" role="group" aria-label="이동 조이스틱"><div class="joy-knob" id="joyKnob"></div></div>
     <div class="right-btns">
       <button class="build-btn" id="flyBtn" style="display:none;">🪽<br>날기</button>
       <button class="build-btn" id="buildBtn" style="display:none;">🪵<br>블럭</button>
@@ -1357,7 +1357,7 @@
         g.y = ny;
         g.dir = vx >= 0 ? 1 : -1; g.walk += dt * 10;
       }
-      if (chasing && !isSafeZone(player.x) && Math.hypot(player.x - g.x, player.y - g.y) < 42 && player.stun <= 0) {
+      if (chasing && !isSafeZone(player.x) && !player.flying && Math.hypot(player.x - g.x, player.y - g.y) < 42 && player.stun <= 0) {
         player.stun = 1.4; g.awake = false;
         if (player.carrying) { spawns.push({ zoneIdx: g.zoneIdx, x: player.x, y: player.y, berry: player.carrying }); player.carrying = null; }
         player.x = 200;
@@ -1432,7 +1432,7 @@
       m.x += m.vx * dt; m.y += m.vy * dt; m.life -= dt;
       if (isSafeZone(m.x)) return false;
       let hit = false;
-      if (!isSafeZone(player.x) && player.stun <= 0 && Math.hypot(m.x - player.x, m.y - (player.y - 24)) < 32) {
+      if (!player.flying && !isSafeZone(player.x) && player.stun <= 0 && Math.hypot(m.x - player.x, m.y - (player.y - 24)) < 32) {
         hit = true; player.stun = 1.2;
         if (player.carrying) {
           spawns.push({ zoneIdx: ZONES.length - 1, x: player.x, y: player.y, berry: player.carrying });
@@ -2227,7 +2227,7 @@
             addFloat(player.x, player.y - 50, `🎁 쟁탈 성공! [${data.item.name}] 기지에 추가!`, '#4ade80');
           }
         } else if (topic.includes('/hit/')) {
-          if (!isSafeZone(player.x)) {
+          if (!player.flying && !isSafeZone(player.x)) {
             player.stun = 2.0;
             if (player.carrying) {
               spawns.push({ zoneIdx: 1, x: player.x, y: player.y, berry: player.carrying });
