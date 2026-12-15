@@ -1,0 +1,2467 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<title>논산 딸기 훔치기 온라인</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  html, body {
+    margin: 0; padding: 0; width: 100vw; height: 100dvh; overflow: hidden;
+    background: #142814; color: #fff;
+    font-family: -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+  }
+  .app { position: fixed; inset: 0; overflow: hidden; }
+  .app.rot-ccw {
+    width: 100dvh; height: 100vw; left: 50%; top: 50%;
+    transform: translate(-50%, -50%) rotate(-90deg);
+  }
+  .app.rot-cw {
+    width: 100dvh; height: 100vw; left: 50%; top: 50%;
+    transform: translate(-50%, -50%) rotate(90deg);
+  }
+  canvas { width: 100%; height: 100%; display: block; touch-action: none; }
+
+  .top-hud {
+    position: absolute; top: 10px; left: 12px; right: 12px;
+    display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    pointer-events: none; z-index: 10;
+  }
+  .money-box {
+    background: rgba(18, 22, 26, 0.82); border: 2px solid rgba(255,255,255,0.28);
+    border-radius: 14px; padding: 5px 10px; font-weight: 800; font-size: 14px; color: #4ade80;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .sub-hud { font-size: 11px; color: #fde047; }
+  .room-badge {
+    background: rgba(18, 22, 26, 0.78); border: 1.5px solid rgba(255,255,255,0.3);
+    border-radius: 999px; padding: 4px 9px; font-size: 11px; font-weight: 700;
+  }
+  .top-right { display: flex; gap: 5px; pointer-events: auto; }
+  .up-btn {
+    border: 2px solid #fff; border-radius: 11px; padding: 5px 9px;
+    background: linear-gradient(135deg, #22c55e, #15803d);
+    color: #fff; font-weight: 800; font-size: 12px; cursor: pointer; white-space: nowrap;
+  }
+  .base-btn { background: linear-gradient(135deg, #f59e0b, #d97706); }
+  .up-btn:disabled { opacity: 0.45; filter: grayscale(0.7); }
+  .icon-btn {
+    border: 1.5px solid rgba(255,255,255,0.38); border-radius: 11px; padding: 5px 9px;
+    background: rgba(18, 22, 26, 0.78); color: #fff; font-size: 11px; font-weight: 700; cursor: pointer;
+  }
+
+  .hud-btns {
+    position: absolute; left: 22px; right: 22px; bottom: 26px;
+    display: flex; align-items: flex-end; justify-content: space-between;
+    pointer-events: none; z-index: 10;
+  }
+  .joy-pad {
+    pointer-events: auto; width: 96px; height: 96px; border-radius: 50%;
+    background: rgba(255,255,255,0.22); border: 2.5px solid rgba(255,255,255,0.55);
+    position: relative; touch-action: none;
+  }
+  .joy-knob {
+    width: 42px; height: 42px; border-radius: 50%;
+    background: linear-gradient(135deg, #34d399, #059669); border: 2.5px solid #fff;
+    position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); pointer-events: none;
+  }
+  .right-btns { display: flex; align-items: flex-end; gap: 12px; }
+  .bat-btn {
+    pointer-events: auto; width: 64px; height: 64px; border-radius: 50%;
+    border: 3px solid #fff; background: linear-gradient(135deg, #f59e0b, #dc2626);
+    color: #fff; font-weight: 800; font-size: 12px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer;
+  }
+  .bat-btn.cd { opacity: 0.45; filter: grayscale(0.6); }
+  .gun-btn {
+    pointer-events: auto; width: 64px; height: 64px; border-radius: 50%;
+    border: 3px solid #fff; background: linear-gradient(135deg, #3b82f6, #1d4ed8);
+    color: #fff; font-weight: 800; font-size: 11px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer;
+  }
+  .gun-btn.off { opacity: 0.28; filter: grayscale(0.8); }
+  .steal-btn {
+    pointer-events: auto; width: 80px; height: 80px; border-radius: 50%;
+    border: 3px solid #fff; background: linear-gradient(135deg, #ff4d6d, #e11d48);
+    color: #fff; font-weight: 800; font-size: 12px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    cursor: pointer; touch-action: none;
+  }
+  .steal-btn.off { opacity: 0.35; filter: grayscale(0.6); }
+  .steal-btn.holding { transform: scale(0.92); }
+  .build-btn {
+    pointer-events: auto; width: 64px; height: 64px; border-radius: 50%;
+    border: 3px solid #fff; background: linear-gradient(135deg, #b45309, #78350f);
+    color: #fff; font-weight: 800; font-size: 11px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer;
+  }
+  .build-btn.on { background: linear-gradient(135deg, #22c55e, #15803d); box-shadow: 0 0 0 4px rgba(74,222,128,0.5); }
+  .build-bar {
+    position: absolute; left: 50%; transform: translateX(-50%); bottom: 116px; z-index: 22;
+    display: none; gap: 6px; align-items: center;
+    background: rgba(15,23,42,0.93); border: 1.5px solid rgba(255,255,255,0.3); border-radius: 14px;
+    padding: 7px 9px; max-width: 94vw; overflow-x: auto;
+  }
+  .build-bar.show { display: flex; }
+  .bk {
+    border: 2px solid rgba(255,255,255,0.25); border-radius: 10px; padding: 6px 9px;
+    background: rgba(255,255,255,0.1); color: #fff; font-size: 11px; font-weight: 800;
+    white-space: nowrap; cursor: pointer;
+  }
+  .bk.sel { border-color: #4ade80; background: rgba(74,222,128,0.3); }
+  .bk.danger { background: rgba(239,68,68,0.28); border-color: rgba(239,68,68,0.65); }
+
+  .modal {
+    position: absolute; inset: 0; background: rgba(14, 18, 22, 0.90);
+    backdrop-filter: blur(5px); z-index: 30;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: 18px; text-align: center; color: #fff; gap: 10px;
+  }
+  .modal.hidden { display: none; }
+  #chatBar.hidden { display: none !important; }
+  .modal h2 { font-size: 24px; margin: 0; }
+  .form-row { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+  .inp {
+    padding: 10px 12px; border-radius: 12px; border: 2px solid rgba(255,255,255,0.28);
+    background: rgba(255,255,255,0.12); color: #fff; font-size: 15px; width: 150px; text-align: center;
+  }
+  .char-pick { display: flex; gap: 10px; }
+  .char-opt {
+    border: 2px solid rgba(255,255,255,0.25); border-radius: 14px; padding: 6px 12px;
+    background: rgba(255,255,255,0.08); cursor: pointer; display: flex; align-items: center; gap: 6px;
+    font-size: 14px; font-weight: 700; color: #fff;
+  }
+  .char-opt.sel { border-color: #4ade80; background: rgba(74, 222, 128, 0.22); }
+  .char-opt img { width: 34px; height: 34px; object-fit: contain; }
+  .m-btn {
+    width: 100%; max-width: 240px; border: none; border-radius: 14px;
+    padding: 12px; background: linear-gradient(135deg, #ff4d6d, #e11d48); color: #fff;
+    font-weight: 800; font-size: 18px; cursor: pointer;
+  }
+  .err { font-size: 12px; color: #fde047; min-height: 16px; }
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <canvas id="cv"></canvas>
+
+  <div class="top-hud">
+    <div class="money-box">
+      <span id="moneyEl">💰 0원</span>
+      <span class="sub-hud" id="incEl">+0/초 · ⚡Lv.1 · 🏡0/6</span>
+    </div>
+    <div class="room-badge" id="roomBadge">방: nonsan1 · 1명</div>
+    <div class="top-right">
+      <button class="up-btn" id="upBtn">⚡ <span id="upCost">50</span></button>
+      <button class="up-btn base-btn" id="baseBtn">🏡+ <span id="baseCost">250</span></button>
+      <button class="icon-btn" id="customBtn" style="background:linear-gradient(135deg, #ec4899, #8b5cf6);font-weight:800;">🎨꾸미기</button>
+      <button class="icon-btn" id="bagBtn" style="background:linear-gradient(135deg, #f59e0b, #d97706);font-weight:800;">🎒가방(<span id="bagCount">0</span>)</button>
+      <button class="icon-btn" id="shopBtn" style="display:none;background:linear-gradient(135deg, #10b981, #047857);font-weight:800;">🏪 상점 열기</button>
+      <button class="icon-btn" id="duelBtn" style="background:linear-gradient(135deg, #ef4444, #b91c1c);font-weight:800;">🌉 다리 결투</button>
+      <button class="icon-btn" id="exitDuelBtn" style="display:none;background:linear-gradient(135deg, #334155, #0f172a);font-weight:800;">🚪 나가기</button>
+      <button class="icon-btn" id="friendBtn">👥친구</button>
+      <button class="icon-btn" id="chatBtn" style="background:linear-gradient(135deg, #0284c7, #0369a1);font-weight:800;">💬채팅</button>
+      <button class="icon-btn" id="flipBtn">방향↩️</button>
+    </div>
+  </div>
+  <div id="chatBox" style="position:fixed;top:52px;left:12px;z-index:18;width:240px;max-width:52vw;display:flex;flex-direction:column;gap:4px;">
+    <div style="display:flex;align-items:center;gap:4px;">
+      <button class="icon-btn" id="chatToggleBtn" style="padding:3px 8px;font-size:11px;background:rgba(15,23,42,0.78);pointer-events:auto;">💬 채팅 접기 ▲</button>
+    </div>
+    <div id="chatFeed" style="display:flex;flex-direction:column;gap:3px;pointer-events:none;font-size:11px;"></div>
+  </div>
+  <div id="chatBar" class="hidden" style="position:fixed;top:52px;left:50%;transform:translateX(-50%);z-index:35;display:flex;gap:6px;background:rgba(15,23,42,0.92);padding:6px 8px;border-radius:12px;border:1px solid rgba(255,255,255,0.2);">
+    <input class="inp" id="chatInp" placeholder="채팅 입력..." maxlength="40" style="width:170px;padding:6px 10px;font-size:13px;" />
+    <button class="up-btn" id="chatSendBtn" style="padding:6px 12px;font-size:13px;">전송</button>
+    <button class="icon-btn" id="chatCloseBtn" style="padding:6px 9px;font-size:12px;">✕</button>
+  </div>
+
+  <div class="hud-btns">
+    <div class="joy-pad" id="joyPad" role="group" aria-label="이동 조이스틱"><div class="joy-knob" id="joyKnob"></div></div>
+    <div class="right-btns">
+      <button class="build-btn" id="flyBtn" style="display:none;">🪽<br>날기</button>
+      <button class="build-btn" id="buildBtn" style="display:none;">🪵<br>블럭</button>
+      <button class="bat-btn" id="jumpBtn" style="background:linear-gradient(135deg, #22c55e, #15803d);">🦘<br>점프</button>
+      <button class="gun-btn off" id="gunBtn">🔫<br>권총</button>
+      <button class="bat-btn" id="batBtn">🏏<br>방망이</button>
+      <button class="steal-btn off" id="stealBtn">🍓<br>꾹훔치기</button>
+    </div>
+  </div>
+
+  <div class="build-bar" id="buildBar">
+    <span style="font-size:11px;font-weight:800;color:#fde047;white-space:nowrap;">🪵 설치</span>
+    <button class="bk sel" data-kind="wood">🪵 나무</button>
+    <button class="bk" data-kind="stone">🪨 돌</button>
+    <button class="bk" data-kind="fence">🍓 울타리</button>
+    <button class="bk" data-kind="wall">🧱 벽</button>
+    <button class="bk" data-kind="eraser">🗑️ 지우개</button>
+    <button class="bk" id="buildQuickBtn">🪵 바로설치</button>
+    <button class="bk" id="buildWallRestoreBtn">🔄 벽복구</button>
+    <button class="bk danger" id="buildClearBtn">❌ 전체삭제</button>
+    <button class="bk" id="buildCloseBtn">✕</button>
+  </div>
+
+  <div class="modal" id="modal">
+    <h2>🍓 논산 딸기 훔치기 온라인</h2>
+    <div class="char-pick" id="roomTypePick">
+      <button class="char-opt sel" data-rtype="public">🌐 공개 광장 (모두 함께)</button>
+      <button class="char-opt" data-rtype="private">🔒 비밀 방 (코드 입력)</button>
+    </div>
+    <div class="form-row">
+      <input class="inp" id="nickInp" placeholder="표시 이름 (7일 고정)" maxlength="8" value="아빠" />
+      <button class="icon-btn" id="lockNickBtn" style="padding:7px 10px;font-size:12px;">🔓 7일 고정</button>
+      <input class="inp" id="roomInp" placeholder="방 코드" maxlength="12" value="nonsan1" style="display:none;" />
+    </div>
+    <div class="form-row">
+      <input class="inp" id="lifeInp" placeholder="평생 고정 이름 (고유 ID)" maxlength="12" />
+      <button class="icon-btn" id="lockLifeBtn" style="padding:7px 10px;font-size:12px;">🪪 평생 고정</button>
+    </div>
+    <div class="char-pick" id="charPick">
+      <button class="char-opt" data-animal="duck">🦆 오리</button>
+      <button class="char-opt sel" data-animal="bear">🐻 곰</button>
+      <button class="char-opt" data-animal="rabbit">🐰 토끼</button>
+      <button class="char-opt" data-animal="dog">🐶 강아지</button>
+      <button class="char-opt" data-animal="cat">🐱 고양이</button>
+    </div>
+    <button class="m-btn" id="joinBtn">온라인 방 입장!</button>
+    <button class="icon-btn" id="adminCodeBtn" style="padding:6px 12px;font-size:11px;opacity:0.9;background:linear-gradient(135deg,#92400e,#451a03);">🔑 제작자</button>
+    <div class="err" id="errEl">입장 후 🎨꾸미기에서 옷 색(17종)과 속도 조절도 가능해요!</div>
+  </div>
+
+  <div class="modal hidden" id="adminModal" style="z-index:40;">
+    <h2>🔑 제작자 모드</h2>
+    <div style="font-size:12px;color:#fde047;max-width:300px;">코드를 넣으면 이 폰에서만 🪵 블럭 설치 버튼이 켜져요. (다른 사람 화면엔 안 보여요)</div>
+    <input class="inp" id="adminCodeInp" placeholder="코드" maxlength="20" />
+    <div class="form-row">
+      <button class="m-btn" id="adminOkBtn" style="max-width:130px;padding:10px;font-size:15px;">확인</button>
+      <button class="icon-btn" id="adminCancelBtn" style="padding:10px 16px;font-size:13px;">닫기</button>
+    </div>
+    <div class="err" id="adminErr"></div>
+  </div>
+
+  <div class="modal hidden" id="customModal">
+    <h2>🎨 캐릭터 꾸미기 · 속도 조절</h2>
+    <div style="display:flex;align-items:center;gap:10px;background:rgba(255,255,255,0.1);padding:8px 14px;border-radius:12px;">
+      <span style="font-size:13px;font-weight:700;">⚡ 내 속도:</span>
+      <button class="icon-btn" id="spdDownBtn" style="padding:4px 10px;font-size:14px;">➖</button>
+      <span id="spdValEl" style="font-size:14px;font-weight:800;color:#fde047;">Lv.1 / 최대 1</span>
+      <button class="icon-btn" id="spdUpBtn" style="padding:4px 10px;font-size:14px;">➕</button>
+    </div>
+    <div id="animalPick" style="display:flex;gap:6px;flex-wrap:wrap;justify-content:center;max-width:460px;"></div>
+    <div id="colorPick" style="display:flex;gap:5px;flex-wrap:wrap;justify-content:center;max-width:480px;"></div>
+    <button class="icon-btn" id="closeCustomBtn" style="padding:8px 20px;font-size:14px;">완료</button>
+  </div>
+
+  <div class="modal hidden" id="bagModal">
+    <h2>🎒 내 가방 · 기지 보관함</h2>
+    <div id="bagContent" style="width:100%;max-width:420px;max-height:220px;overflow-y:auto;display:flex;flex-direction:column;gap:8px;"></div>
+    <button class="icon-btn" id="closeBagBtn" style="padding:8px 18px;font-size:14px;">닫기</button>
+  </div>
+
+  <div class="modal hidden" id="shopModal">
+    <h2>🏪 논산 딸기 상점 (가방 아이템 판매)</h2>
+    <div id="shopContent" style="width:100%;max-width:420px;max-height:210px;overflow-y:auto;display:flex;flex-direction:column;gap:8px;"></div>
+    <div style="display:flex;gap:8px;">
+      <button class="up-btn" id="sellAllBtn" style="padding:8px 14px;font-size:13px;">💰 전부 팔기</button>
+      <button class="icon-btn" id="closeShopBtn" style="padding:8px 18px;font-size:14px;">닫기</button>
+    </div>
+  </div>
+
+  <div class="modal hidden" id="friendModal">
+    <h2>👥 친구 검색 · 서버 합류</h2>
+    <div class="form-row">
+      <input class="inp" id="friendInp" placeholder="평생 고정 이름 검색" maxlength="12" />
+      <button class="up-btn" id="addFriendBtn" style="padding:10px 14px;font-size:14px;">🔍 검색·추가</button>
+    </div>
+    <div id="friendSearchRes" style="width:100%;max-width:340px;font-size:12px;color:#fde047;"></div>
+    <div id="friendList" style="width:100%;max-width:340px;max-height:150px;overflow-y:auto;display:flex;flex-direction:column;gap:6px;"></div>
+    <button class="icon-btn" id="closeFriendBtn" style="padding:8px 18px;font-size:14px;">닫기</button>
+  </div>
+</div>
+
+<script>
+(() => {
+  const appEl = document.getElementById('app');
+  const cv = document.getElementById('cv');
+  const ctx = cv.getContext('2d');
+  const moneyEl = document.getElementById('moneyEl');
+  const incEl = document.getElementById('incEl');
+  const roomBadge = document.getElementById('roomBadge');
+  const upBtn = document.getElementById('upBtn');
+  const upCostEl = document.getElementById('upCost');
+  const baseBtn = document.getElementById('baseBtn');
+  const gunBtn = document.getElementById('gunBtn');
+  const stealBtn = document.getElementById('stealBtn');
+  const batBtn = document.getElementById('batBtn');
+  const joyPad = document.getElementById('joyPad');
+  const joyKnob = document.getElementById('joyKnob');
+  const flipBtn = document.getElementById('flipBtn');
+  const duelBtn = document.getElementById('duelBtn');
+  const exitDuelBtn = document.getElementById('exitDuelBtn');
+  const customBtn = document.getElementById('customBtn');
+  const customModal = document.getElementById('customModal');
+  const spdDownBtn = document.getElementById('spdDownBtn');
+  const spdUpBtn = document.getElementById('spdUpBtn');
+  const spdValEl = document.getElementById('spdValEl');
+  const animalPickEl = document.getElementById('animalPick');
+  const colorPickEl = document.getElementById('colorPick');
+  const closeCustomBtn = document.getElementById('closeCustomBtn');
+  const bagBtn = document.getElementById('bagBtn');
+  const bagCountEl = document.getElementById('bagCount');
+  const bagModal = document.getElementById('bagModal');
+  const bagContentEl = document.getElementById('bagContent');
+  const closeBagBtn = document.getElementById('closeBagBtn');
+  const shopBtn = document.getElementById('shopBtn');
+  const shopModal = document.getElementById('shopModal');
+  const shopContentEl = document.getElementById('shopContent');
+  const sellAllBtn = document.getElementById('sellAllBtn');
+  const closeShopBtn = document.getElementById('closeShopBtn');
+  const friendBtn = document.getElementById('friendBtn');
+  const chatBtn = document.getElementById('chatBtn');
+  const chatToggleBtn = document.getElementById('chatToggleBtn');
+  const chatFeedEl = document.getElementById('chatFeed');
+  const jumpBtn = document.getElementById('jumpBtn');
+  const chatBar = document.getElementById('chatBar');
+  const chatInp = document.getElementById('chatInp');
+  const chatSendBtn = document.getElementById('chatSendBtn');
+  const chatCloseBtn = document.getElementById('chatCloseBtn');
+  const friendModal = document.getElementById('friendModal');
+  const friendInp = document.getElementById('friendInp');
+  const addFriendBtn = document.getElementById('addFriendBtn');
+  const friendListEl = document.getElementById('friendList');
+  const closeFriendBtn = document.getElementById('closeFriendBtn');
+  const modal = document.getElementById('modal');
+  const nickInp = document.getElementById('nickInp');
+  const lockNickBtn = document.getElementById('lockNickBtn');
+  const lifeInp = document.getElementById('lifeInp');
+  const lockLifeBtn = document.getElementById('lockLifeBtn');
+  const friendSearchRes = document.getElementById('friendSearchRes');
+  const roomInp = document.getElementById('roomInp');
+  const joinBtn = document.getElementById('joinBtn');
+  const errEl = document.getElementById('errEl');
+  const buildBtn = document.getElementById('buildBtn');
+  const buildBarEl = document.getElementById('buildBar');
+  const buildQuickBtn = document.getElementById('buildQuickBtn');
+  const buildClearBtn = document.getElementById('buildClearBtn');
+  const buildWallRestoreBtn = document.getElementById('buildWallRestoreBtn');
+  const buildCloseBtn = document.getElementById('buildCloseBtn');
+  const adminModal = document.getElementById('adminModal');
+  const adminCodeBtn = document.getElementById('adminCodeBtn');
+  const adminCodeInp = document.getElementById('adminCodeInp');
+  const adminOkBtn = document.getElementById('adminOkBtn');
+  const adminCancelBtn = document.getElementById('adminCancelBtn');
+  const adminErr = document.getElementById('adminErr');
+
+  let myAnimal = localStorage.getItem('ns_on_animal') || 'bear';
+  let myOutfit = localStorage.getItem('ns_on_outfit') || '#2563eb';
+  let roomType = 'public';
+  const ANIMALS = [
+    { id: 'duck', label: '🦆 오리' },
+    { id: 'bear', label: '🐻 곰' },
+    { id: 'rabbit', label: '🐰 토끼' },
+    { id: 'dog', label: '🐶 강아지' },
+    { id: 'cat', label: '🐱 고양이' }
+  ];
+  const OUTFIT_COLORS = [
+    { name: '연핑크', val: '#fbcfe8' },
+    { name: '핑크', val: '#f472b6' },
+    { name: '보라', val: '#9333ea' },
+    { name: '연보라', val: '#d8b4fe' },
+    { name: '하늘', val: '#7dd3fc' },
+    { name: '파랑', val: '#2563eb' },
+    { name: '남색', val: '#1e3a8a' },
+    { name: '빨강', val: '#ef4444' },
+    { name: '노랑', val: '#facc15' },
+    { name: '초록', val: '#16a34a' },
+    { name: '연두', val: '#a3e635' },
+    { name: '주황', val: '#f97316' },
+    { name: '갈색', val: '#92400e' },
+    { name: '검정', val: '#18181b' },
+    { name: '하양', val: '#f8fafc' },
+    { name: '회색', val: '#9ca3af' },
+    { name: '무지개색', val: 'rainbow' }
+  ];
+  document.querySelectorAll('#roomTypePick .char-opt').forEach((btn) => {
+    btn.onclick = () => {
+      document.querySelectorAll('#roomTypePick .char-opt').forEach((b) => b.classList.remove('sel'));
+      btn.classList.add('sel');
+      roomType = btn.dataset.rtype;
+      roomInp.style.display = roomType === 'private' ? 'inline-block' : 'none';
+    };
+  });
+  document.querySelectorAll('#charPick .char-opt').forEach((btn) => {
+    btn.onclick = () => {
+      document.querySelectorAll('#charPick .char-opt').forEach((b) => b.classList.remove('sel'));
+      btn.classList.add('sel');
+      myAnimal = btn.dataset.animal;
+    };
+  });
+
+  const imgs = {};
+  [['blue','hero_blue.png'], ['mint','hero.png'], ['guard','guard.png'], ['berry','berry.png'], ['gold','goldberry.png']].forEach(([k, src]) => {
+    const im = new Image(); im.src = src; imgs[k] = im;
+  });
+
+  const WORLD_W = 4720, WORLD_H = 700, SAFE_X = 420, MAX_SLOTS = 16;
+  const ZONES = [
+    { name: '🏡 안전 기지',           x0: 0,    x1: 420,  bg1: '#70e060', bg2: '#62d452', safe: true, home: true },
+    { name: '🍓 설향 밭',             x0: 420,  x1: 820,  bg1: '#54cf48', bg2: '#48c23c', berry: '설향', img: 'berry', inc: 15, weight: 0.05, hold: 0.35, guardSpd: 0 },
+    { name: '✨ 비타베리 온실',        x0: 820,  x1: 1220, bg1: '#38bdf8', bg2: '#2cb0ea', berry: '비타베리', img: 'berry', inc: 55, weight: 0.12, hold: 0.50, guardSpd: 145 },
+    { name: '🛡️ 안전 쉼터 1',         x0: 1220, x1: 1420, bg1: '#86efac', bg2: '#6ee7b7', safe: true },
+    { name: '👑 킹스베리 왕국',        x0: 1420, x1: 1820, bg1: '#f472b6', bg2: '#e85ea5', berry: '킹스베리', img: 'berry', inc: 220, weight: 0.19, hold: 0.65, guardSpd: 185 },
+    { name: '🌟 황금딸기 금고',        x0: 1820, x1: 2220, bg1: '#facc15', bg2: '#eab308', berry: '황금딸기', img: 'gold', inc: 700, weight: 0.25, hold: 0.75, guardSpd: 220 },
+    { name: '🛡️ 안전 쉼터 2',         x0: 2220, x1: 2420, bg1: '#86efac', bg2: '#6ee7b7', safe: true },
+    { name: '🥛 딸기우유 목장',        x0: 2420, x1: 2820, bg1: '#fda4af', bg2: '#fb7185', berry: '딸기우유', img: 'milk_pink', inc: 2200, weight: 0.30, hold: 0.80, guardSpd: 250 },
+    { name: '💚 에메랄드 딸기우유',     x0: 2820, x1: 3220, bg1: '#34d399', bg2: '#10b981', berry: '에메랄드 딸기우유', img: 'milk_emerald', inc: 6500, weight: 0.35, hold: 0.88, guardSpd: 280 },
+    { name: '🛡️ 안전 쉼터 3',         x0: 3220, x1: 3420, bg1: '#86efac', bg2: '#6ee7b7', safe: true },
+    { name: '🏆 금 딸기우유',          x0: 3420, x1: 3820, bg1: '#fbbf24', bg2: '#f59e0b', berry: '금 딸기우유', img: 'milk_gold', inc: 18000, weight: 0.40, hold: 0.95, guardSpd: 310 },
+    { name: '💎 다이아몬드 딸기우유',   x0: 3820, x1: 4240, bg1: '#67e8f9', bg2: '#22d3ee', berry: '다이아몬드 딸기우유', img: 'milk_diamond', inc: 50000, weight: 0.45, hold: 1.05, guardSpd: 340 },
+    { name: '🧁 딸기 컵케잌 파티',     x0: 4240, x1: 4720, bg1: '#f472b6', bg2: '#ec4899', berry: '딸기 컵케잌', img: 'cupcake', inc: 150000, weight: 0.50, hold: 1.20, guardSpd: 370 }
+  ];
+
+  function isSafeZone(x) { return ZONES.some((z) => z.safe && x >= z.x0 && x <= z.x1); }
+
+  let W = 720, H = 380, isPortrait = false, rotMode = 'ccw';
+  function resize() {
+    const vw = window.innerWidth, vh = window.innerHeight;
+    isPortrait = vh > vw;
+    appEl.classList.remove('rot-ccw', 'rot-cw');
+    if (isPortrait) appEl.classList.add(rotMode === 'ccw' ? 'rot-ccw' : 'rot-cw');
+    W = isPortrait ? vh : vw; H = isPortrait ? vw : vh;
+    cv.width = W * devicePixelRatio; cv.height = H * devicePixelRatio;
+    ctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+  }
+  resize();
+  window.addEventListener('resize', resize);
+  flipBtn.addEventListener('click', () => { rotMode = rotMode === 'ccw' ? 'cw' : 'ccw'; resize(); });
+
+  const myId = 'p_' + Math.random().toString(36).slice(2, 9);
+  let myLifetimeId = localStorage.getItem('ns_lifetime_id') || '';
+  function refreshLifeLock() {
+    if (myLifetimeId) {
+      lifeInp.value = myLifetimeId;
+      lifeInp.disabled = true;
+      lockLifeBtn.textContent = '🔒 평생 고정됨';
+      lockLifeBtn.style.background = 'linear-gradient(135deg,#7c3aed,#5b21b6)';
+    }
+  }
+  refreshLifeLock();
+  lockLifeBtn.onclick = () => {
+    if (myLifetimeId) {
+      errEl.textContent = `🪪 평생 고정 이름 '${myLifetimeId}'은(는) 변경할 수 없어요!`;
+      return;
+    }
+    const id = (lifeInp.value || '').trim();
+    if (!id) { errEl.textContent = '평생 고정할 이름을 먼저 입력해 주세요!'; return; }
+    myLifetimeId = id;
+    localStorage.setItem('ns_lifetime_id', id);
+    refreshLifeLock();
+    errEl.textContent = `🪪 평생 고정 이름 '${id}' 설정 완료! 친구가 이 이름으로 검색할 수 있어요.`;
+  };
+
+  let roomCode = 'nonsan1', myNick = localStorage.getItem('ns_nick') || '아빠', client = null;
+  function refreshNickLock() {
+    const until = Number(localStorage.getItem('ns_nick_lock_until') || '0');
+    const saved = localStorage.getItem('ns_nick');
+    if (saved) nickInp.value = saved;
+    if (until > Date.now()) {
+      const days = Math.max(1, Math.ceil((until - Date.now()) / 86400000));
+      nickInp.disabled = true;
+      lockNickBtn.textContent = `🔒 ${days}일 고정중`;
+      lockNickBtn.style.background = 'linear-gradient(135deg,#059669,#047857)';
+    } else {
+      nickInp.disabled = false;
+      lockNickBtn.textContent = '🔓 7일 고정';
+      lockNickBtn.style.background = '';
+    }
+  }
+  refreshNickLock();
+  lockNickBtn.onclick = () => {
+    const until = Number(localStorage.getItem('ns_nick_lock_until') || '0');
+    if (until > Date.now()) {
+      const days = Math.max(1, Math.ceil((until - Date.now()) / 86400000));
+      errEl.textContent = `🔒 닉네임 일주일 고정 중이에요! (${days}일 남음)`;
+      return;
+    }
+    const nm = (nickInp.value || '아빠').trim();
+    if (!nm) return;
+    localStorage.setItem('ns_nick', nm);
+    localStorage.setItem('ns_nick_lock_until', String(Date.now() + 7 * 86400000));
+    myNick = nm;
+    refreshNickLock();
+    errEl.textContent = `🔒 '${nm}' 이름이 7일 동안 고정됐어요!`;
+  };
+  let running = false, lastTs = 0, secAccum = 0, syncAccum = 0;
+  let cam = { x: 0, y: 160 };
+  let player = { x: 200, y: 350, z: 0, vz: 0, groundZ: 0, dir: 1, carrying: null, stun: 0, batCd: 0, swing: 0, pistolTime: 0, pistolCd: 0, walk: 0, money: 0, spdLv: 1, activeSpdLv: 1, maxSlots: 6, base: [], bag: [] };
+  let others = {};
+  let holdingSteal = false, stealProg = 0, nearTarget = null;
+  let guards = [], spawns = [], floats = [], sparks = [], missiles = [], bullets = [], telegraphs = [];
+  let duel = { active: false, winner: null, endTimer: 0, myHp: 3, oppHp: 3, myCd: 0, oppCd: 0, bullets: [], oppNick: '라이벌', savedX: 0, savedY: 0, myTeam: 'yellow', oppY: 200, syncT: 0 };
+  let duelCooldown = 0;
+  let gunGrantTimer = 3600;
+  let joy = { active: false, dx: 0, dy: 0, id: null };
+
+  // ══════════════ 🪵 블럭 · 🪽 날기 (제작자 전용) ══════════════
+  const BTILE = 48;          // 블럭 한 칸 크기(px)
+  const BLOCK_STAND = 18;    // 블럭 위에 섰을 때 발밑 높이
+  const BLOCK_RISE = 24;     // 블럭 윗면이 솟아 보이는 높이(그리기용)
+  const BLOCK_WALL_H = 70;   // 🧱 벽 높이 — 점프 최고점(약 59px)보다 높아서 밟고 넘을 수 없음
+  const BLOCK_WALL_RISE = 62;// 🧱 벽을 그릴 때 솟는 높이
+  const STEP_UP = 6;         // 이 정도 높이차는 그냥 걸어 올라감
+  const ADMIN_CODE = 'aipooh';
+  const FLY_Z = 48;          // 날 때 떠 있는 높이
+  const BLOCK_KINDS = {
+    wood:  { name: '나무블럭',   solid: true, h: BLOCK_STAND },
+    stone: { name: '돌블럭',     solid: true, h: BLOCK_STAND },
+    fence: { name: '딸기울타리', solid: true, h: BLOCK_STAND },
+    wall:  { name: '성벽',      solid: true, h: BLOCK_WALL_H }
+  };
+  let blocks = [], blockIndex = new Map();
+
+  // ── 기본 맵 벽(테두리 담장) — 🗑️ 지우개로 48px 칸 단위로 허물 수 있음 ──
+  const MW_OUT = 240;        // 벽을 허물고 나갈 수 있는 맵 바깥 여유 폭
+  const MWALL_RISE = 46;     // 테두리 벽을 그릴 때 솟는 높이
+  const GW = Math.ceil(WORLD_W / BTILE), GH = Math.ceil(WORLD_H / BTILE);
+  let removedWalls = new Set();
+  let buildMode = false, buildKind = 'wood';
+  let isAdmin = localStorage.getItem('ns_builder_admin') === '1';
+  const flyBtn = document.getElementById('flyBtn');
+
+  function bkey(gx, gy) { return gx + ',' + gy; }
+  function blockAt(gx, gy) { return blockIndex.get(bkey(gx, gy)) || null; }
+  function reindexBlocks() { blockIndex = new Map(); blocks.forEach((b) => blockIndex.set(bkey(b.gx, b.gy), b)); }
+  function blocksKey() { return 'ns_on_blocks_' + roomCode; }
+  function saveBlocks() { try { localStorage.setItem(blocksKey(), JSON.stringify(blocks)); } catch {} }
+  function loadBlocks() {
+    let arr = [];
+    try { arr = JSON.parse(localStorage.getItem(blocksKey()) || '[]'); } catch { arr = []; }
+    blocks = (Array.isArray(arr) ? arr : [])
+      .filter((b) => b && BLOCK_KINDS[b.kind] && b.gx >= 0 && b.gy >= 0 && b.gx * BTILE < WORLD_W && b.gy * BTILE < WORLD_H)
+      .map((b) => ({ gx: b.gx | 0, gy: b.gy | 0, kind: b.kind }));
+    reindexBlocks();
+  }
+
+  // ── 기본 맵 벽 저장/복구 ──
+  function wkey(gx, gy) { return gx + ',' + gy; }
+  function wallsKey() { return 'ns_on_walls_' + roomCode; }
+  function saveWalls() { try { localStorage.setItem(wallsKey(), JSON.stringify([...removedWalls])); } catch {} }
+  function loadWalls() {
+    let arr = [];
+    try { arr = JSON.parse(localStorage.getItem(wallsKey()) || '[]'); } catch { arr = []; }
+    removedWalls = new Set((Array.isArray(arr) ? arr : []).filter((k) => typeof k === 'string'));
+  }
+
+  function publishBlocks(payload) {
+    if (!client || !client.connected) return;
+    client.publish(`nonsan-sb/${roomCode}/blocks`, JSON.stringify(Object.assign({ from: myId }, payload)));
+  }
+  function placeBlock(gx, gy, kind, broadcast = true) {
+    if (!BLOCK_KINDS[kind]) return false;
+    if (gx < 0 || gy < 0 || gx * BTILE >= WORLD_W || gy * BTILE >= WORLD_H) return false;
+    const ex = blockAt(gx, gy);
+    if (ex) {
+      if (ex.kind === kind) return false;
+      ex.kind = kind;
+    } else {
+      const cell = { gx, gy, kind };
+      blocks.push(cell);
+      blockIndex.set(bkey(gx, gy), cell);
+    }
+    saveBlocks();
+    if (broadcast) publishBlocks({ type: 'set', gx, gy, kind });
+    return true;
+  }
+  function removeBlock(gx, gy, broadcast = true) {
+    const ex = blockAt(gx, gy);
+    if (!ex) return false;
+    blocks = blocks.filter((b) => b !== ex);
+    blockIndex.delete(bkey(gx, gy));
+    saveBlocks();
+    if (broadcast) publishBlocks({ type: 'del', gx, gy });
+    return true;
+  }
+  function clearAllBlocks(broadcast = true) {
+    blocks = []; reindexBlocks(); saveBlocks();
+    if (broadcast) publishBlocks({ type: 'clear' });
+  }
+
+  // ── 기본 맵 벽(테두리) ──
+  function isBorderCell(gx, gy) { return gx === 0 || gy === 0 || gx === GW - 1 || gy === GH - 1; }
+  function hasMapWall(gx, gy) { return isBorderCell(gx, gy) && !removedWalls.has(wkey(gx, gy)); }
+  function removeMapWall(gx, gy, broadcast = true) {
+    if (!isBorderCell(gx, gy) || removedWalls.has(wkey(gx, gy))) return false;
+    removedWalls.add(wkey(gx, gy));
+    saveWalls();
+    if (broadcast) publishBlocks({ type: 'wallDel', gx, gy });
+    return true;
+  }
+  function restoreMapWalls(broadcast = true) {
+    if (!removedWalls.size) return 0;
+    const n = removedWalls.size;
+    removedWalls = new Set(); saveWalls();
+    if (broadcast) publishBlocks({ type: 'wallRestore' });
+    return n;
+  }
+  function mapWallBlockedAt(x, y) {
+    const r = 16;
+    const gx0 = Math.max(0, Math.floor((x - r) / BTILE)), gx1 = Math.min(GW - 1, Math.floor((x + r) / BTILE));
+    const gy0 = Math.max(0, Math.floor((y - r) / BTILE)), gy1 = Math.min(GH - 1, Math.floor((y + r) / BTILE));
+    for (let gy = gy0; gy <= gy1; gy++) {
+      for (let gx = gx0; gx <= gx1; gx++) {
+        if (!hasMapWall(gx, gy)) continue;
+        const rx0 = gx * BTILE, ry0 = gy * BTILE;
+        const nx = Math.max(rx0, Math.min(x, rx0 + BTILE));
+        const ny = Math.max(ry0, Math.min(y, ry0 + BTILE));
+        if ((x - nx) * (x - nx) + (y - ny) * (y - ny) < r * r) return true;
+      }
+    }
+    return false;
+  }
+  function applyBlockMsg(data) {
+    if (!data || data.from === myId) return;
+    if (data.type === 'set' && Number.isFinite(data.gx) && Number.isFinite(data.gy)) {
+      placeBlock(data.gx, data.gy, data.kind, false);
+    } else if (data.type === 'del' && Number.isFinite(data.gx) && Number.isFinite(data.gy)) {
+      removeBlock(data.gx, data.gy, false);
+    } else if (data.type === 'clear') {
+      blocks = []; reindexBlocks(); saveBlocks();
+    } else if (data.type === 'wallDel' && Number.isFinite(data.gx) && Number.isFinite(data.gy)) {
+      if (isBorderCell(data.gx | 0, data.gy | 0)) { removedWalls.add(wkey(data.gx | 0, data.gy | 0)); saveWalls(); }
+    } else if (data.type === 'wallRestore') {
+      removedWalls = new Set(); saveWalls();
+    } else if (data.type === 'req') {
+      if (isAdmin) publishBlocks({ type: 'sync', list: blocks.map((b) => [b.gx, b.gy, b.kind]), walls: [...removedWalls] });
+    } else if (data.type === 'sync' && Array.isArray(data.list)) {
+      const map = new Map();
+      blocks.forEach((b) => map.set(bkey(b.gx, b.gy), b));
+      data.list.forEach((r) => {
+        if (Array.isArray(r) && BLOCK_KINDS[r[2]]) map.set(bkey(r[0] | 0, r[1] | 0), { gx: r[0] | 0, gy: r[1] | 0, kind: r[2] });
+      });
+      blocks = [...map.values()];
+      if (Array.isArray(data.walls)) removedWalls = new Set(data.walls.filter((k) => typeof k === 'string'));
+      reindexBlocks(); saveBlocks(); saveWalls();
+      addFloat(player.x, player.y - 50, `🪵 블럭 ${blocks.length}칸 · 🧱 허문 벽 ${removedWalls.size}칸 동기화`, '#fbbf24');
+    }
+  }
+
+  // ── 제작자 모드 ──
+  function setAdmin(v) {
+    isAdmin = !!v;
+    localStorage.setItem('ns_builder_admin', isAdmin ? '1' : '0');
+    applyAdminUI();
+    if (isAdmin) {
+      loadBlocks();
+      loadWalls();
+      addFloat(player.x, player.y - 50, '🔑 제작자 모드 ON — 🪵🧱🪽 버튼!', '#fde047');
+    }
+  }
+  function applyAdminUI() {
+    buildBtn.style.display = isAdmin ? 'flex' : 'none';
+    flyBtn.style.display = isAdmin ? 'flex' : 'none';
+    if (!isAdmin) { setBuildMode(false); setFlying(false); }
+  }
+  function setBuildMode(on) {
+    buildMode = !!on && isAdmin;
+    buildBtn.classList.toggle('on', buildMode);
+    buildBarEl.classList.toggle('show', buildMode);
+    buildBtn.innerHTML = buildMode ? '🪵<br>ON' : '🪵<br>블럭';
+  }
+  function askAdminCode() {
+    if (adminErr) adminErr.textContent = '';
+    adminModal.classList.remove('hidden');
+    adminCodeInp.value = '';
+    setTimeout(() => adminCodeInp.focus(), 60);
+  }
+  function tryAdminCode() {
+    const v = (adminCodeInp.value || '').trim();
+    if (v === ADMIN_CODE) {
+      adminModal.classList.add('hidden');
+      setAdmin(true);
+      if (!running) errEl.textContent = '🔑 제작자 모드 ON! 입장하면 🪵 블럭 · 🪽 날기 버튼이 생겨요.';
+    } else {
+      adminErr.textContent = '코드가 맞지 않아요.';
+    }
+  }
+
+  // ── 🪽 날기 ──
+  function setFlying(on) {
+    player.flying = !!on && isAdmin;
+    if (flyBtn) flyBtn.classList.toggle('on', player.flying);
+    if (flyBtn) flyBtn.innerHTML = player.flying ? '🪽<br>ON' : '🪽<br>날기';
+    if (player.flying) {
+      player.vz = 0;
+      addSparks(player.x, player.y - 30, '#a5f3fc');
+      addFloat(player.x, player.y - 60, '🪽 날기 ON — 자유롭게 날아보세요!', '#a5f3fc');
+    } else {
+      addFloat(player.x, player.y - 60, '🪽 날기 OFF — 착륙!', '#e2e8f0');
+    }
+  }
+
+  // ── 블럭 높이/충돌 ──
+  function supportHeightAt(x, y) {
+    const b = blockAt(Math.floor(x / BTILE), Math.floor(y / BTILE));
+    if (!b || !BLOCK_KINDS[b.kind]) return 0;
+    return BLOCK_KINDS[b.kind].h || BLOCK_STAND;
+  }
+  function wallBlockedAt(x, y, feetZ) {
+    const r = 15;
+    const gx0 = Math.floor((x - r) / BTILE), gx1 = Math.floor((x + r) / BTILE);
+    const gy0 = Math.floor((y - r) / BTILE), gy1 = Math.floor((y + r) / BTILE);
+    for (let gy = gy0; gy <= gy1; gy++) {
+      for (let gx = gx0; gx <= gx1; gx++) {
+        const b = blockAt(gx, gy);
+        if (!b || !BLOCK_KINDS[b.kind]) continue;
+        const bh = BLOCK_KINDS[b.kind].h || BLOCK_STAND;
+        if (feetZ + STEP_UP >= bh) continue;            // 발이 그 블럭 높이만큼 오르면 넘어갈 수 있음
+        const rx0 = gx * BTILE, ry0 = gy * BTILE;
+        const nx = Math.max(rx0, Math.min(x, rx0 + BTILE));
+        const ny = Math.max(ry0, Math.min(y, ry0 + BTILE));
+        if ((x - nx) * (x - nx) + (y - ny) * (y - ny) < r * r) return true;
+      }
+    }
+    return false;
+  }
+  function movePlayer(dx, dy) {
+    let nx = Math.max(-MW_OUT + 40, Math.min(WORLD_W + MW_OUT - 40, player.x + dx));
+    let ny = Math.max(-MW_OUT + 40, Math.min(WORLD_H + MW_OUT - 40, player.y + dy));
+    if (player.flying) { player.x = nx; player.y = ny; return; }   // 날면 벽도 그냥 통과
+    const feet = player.z || 0;
+    const inside = !!blockAt(Math.floor(player.x / BTILE), Math.floor(player.y / BTILE));
+    if (inside || mapWallBlockedAt(player.x, player.y)) { player.x = nx; player.y = ny; return; }   // 끼었으면 빠져나오게
+    if (!wallBlockedAt(nx, player.y, feet) && !mapWallBlockedAt(nx, player.y)) player.x = nx;        // 좌우 슬라이딩
+    if (!wallBlockedAt(player.x, ny, feet) && !mapWallBlockedAt(player.x, ny)) player.y = ny;
+  }
+
+  // ── 설치 입력 ──
+  function screenToCanvas(cx, cy) {
+    if (!isPortrait) return { x: cx, y: cy };
+    const dx = cx - window.innerWidth / 2, dy = cy - window.innerHeight / 2;
+    const u = rotMode === 'ccw' ? -dy : dy;
+    const v = rotMode === 'ccw' ? dx : -dx;
+    return { x: W / 2 + u, y: H / 2 + v };
+  }
+  function cellFromScreen(cx, cy) {
+    const p = screenToCanvas(cx, cy);
+    return { gx: Math.floor((p.x + cam.x) / BTILE), gy: Math.floor((p.y + cam.y) / BTILE) };
+  }
+  function handleBuildTap(gx, gy) {
+    const borderWall = hasMapWall(gx, gy);
+    if (buildKind === 'eraser') {
+      if (removeBlock(gx, gy)) { addFloat(player.x, player.y - 50, '🗑️ 블럭 철거!', '#fca5a5'); return; }
+      if (borderWall && removeMapWall(gx, gy)) {
+        addSparks(gx * BTILE + BTILE / 2, gy * BTILE + BTILE / 2, '#fbbf24');
+        addFloat(player.x, player.y - 50, '🔨 기본 맵 벽 허물기!', '#fca5a5');
+        return;
+      }
+      addFloat(player.x, player.y - 50, '지울 블럭·벽이 없어요', '#fde047');
+      return;
+    }
+    if (blockAt(gx, gy)) { removeBlock(gx, gy); return; }   // 있는 칸을 다시 누르면 철거
+    if (isBorderCell(gx, gy)) {
+      addFloat(player.x, player.y - 50, borderWall ? '맵 테두리 벽 — 🗑️ 지우개로 허물 수 있어요' : '맵 테두리 칸엔 설치할 수 없어요', '#fde047');
+      return;
+    }
+    const ccx = (gx + 0.5) * BTILE, ccy = (gy + 0.5) * BTILE;
+    if (Math.hypot(ccx - player.x, ccy - player.y) < 30) {
+      addFloat(player.x, player.y - 50, '내가 서 있는 칸엔 놓을 수 없어요', '#fde047');
+      return;
+    }
+    placeBlock(gx, gy, buildKind);
+  }
+  function quickPlace() {
+    const kind = buildKind === 'eraser' ? 'wood' : buildKind;
+    const gx = Math.floor(player.x / BTILE) + player.dir;
+    const gy = Math.floor(player.y / BTILE);
+    if (isBorderCell(gx, gy)) { addFloat(player.x, player.y - 50, '맵 테두리 칸엔 설치할 수 없어요', '#fde047'); return; }
+    if (blockAt(gx, gy)) { addFloat(player.x, player.y - 50, '앞에 이미 블럭이 있어요', '#fde047'); return; }
+    if (placeBlock(gx, gy, kind)) addFloat(player.x, player.y - 50, kind === 'wall' ? '🧱 벽 바로 설치!' : '🪵 바로 설치!', '#fbbf24');
+  }
+
+  // ── 그리기 ──
+  // 🧱 벽돌 담장 (벽 블럭 · 맵 테두리 벽 공용)
+  function drawBrickWall(px, py, w, h, rise) {
+    const topY = py - rise;
+    const merlonH = Math.max(9, Math.round(rise * 0.24));
+    const faceY = topY + merlonH;
+    const faceH = h + rise - merlonH;
+    ctx.save();
+    ctx.fillStyle = 'rgba(0,0,0,0.32)';
+    ctx.beginPath(); ctx.ellipse(px + w / 2, py + h - 3, w * 0.6, Math.max(7, h * 0.22), 0, 0, Math.PI * 2); ctx.fill();
+
+    // 몸통
+    const g = ctx.createLinearGradient(px, faceY, px + w, py + h);
+    g.addColorStop(0, '#b9602f'); g.addColorStop(0.55, '#8f4220'); g.addColorStop(1, '#6b2d14');
+    ctx.fillStyle = g; ctx.strokeStyle = '#3f1d0d'; ctx.lineWidth = 2.5; ctx.lineJoin = 'round';
+    ctx.beginPath(); ctx.roundRect(px, faceY, w, faceH, 4); ctx.fill(); ctx.stroke();
+
+    // 벽돌 줄눈
+    const brickH = 12;
+    ctx.strokeStyle = 'rgba(255,226,190,0.30)'; ctx.lineWidth = 1.5;
+    for (let by = faceY + brickH; by < py + h - 3; by += brickH) {
+      ctx.beginPath(); ctx.moveTo(px + 2, by); ctx.lineTo(px + w - 2, by); ctx.stroke();
+    }
+    ctx.strokeStyle = 'rgba(255,226,190,0.20)'; ctx.lineWidth = 1.4;
+    let r = 0;
+    for (let by = faceY; by < py + h - 3; by += brickH, r++) {
+      const off = r % 2 === 0 ? 0.5 : 0;
+      for (let bx = px + off * (w / 2); bx < px + w - 1; bx += w / 2) {
+        if (bx <= px + 1) continue;
+        ctx.beginPath(); ctx.moveTo(bx, by + 2); ctx.lineTo(bx, by + brickH - 1); ctx.stroke();
+      }
+    }
+
+    // 성벽 톱니(총안)
+    const mw = w / 3;
+    for (let i = 0; i < 3; i++) {
+      const mx = px + i * mw;
+      const mg = ctx.createLinearGradient(0, topY, 0, faceY + 3);
+      mg.addColorStop(0, '#d9804a'); mg.addColorStop(1, '#8f4220');
+      ctx.fillStyle = mg; ctx.strokeStyle = '#3f1d0d'; ctx.lineWidth = 2.2;
+      ctx.beginPath(); ctx.roundRect(mx + 1.5, topY, mw - 3, merlonH + 5, 2.5); ctx.fill(); ctx.stroke();
+    }
+    // 윗면 하이라이트
+    ctx.strokeStyle = 'rgba(255,238,208,0.5)'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(px + 4, faceY + 2); ctx.lineTo(px + w - 4, faceY + 2); ctx.stroke();
+    // 벽돌 사이 어두운 그림자
+    ctx.fillStyle = 'rgba(0,0,0,0.12)';
+    ctx.fillRect(px + 2, py + h - 8, w - 4, 5);
+    ctx.restore();
+  }
+
+  function drawMapWallCell(gx, gy) {
+    const x = gx * BTILE, y = gy * BTILE;
+    drawBrickWall(x, y, BTILE - 1, BTILE - 1, MWALL_RISE);
+  }
+
+  function drawWallRubble(x, y) {
+    ctx.save();
+    ctx.globalAlpha = 0.75;
+    ctx.fillStyle = '#8a6a4a';
+    [[13, 30, 5], [26, 38, 4], [35, 28, 3.5], [20, 20, 3]].forEach(([ox, oy, rr]) => {
+      ctx.beginPath(); ctx.arc(x + ox, y + oy, rr, 0, Math.PI * 2); ctx.fill();
+    });
+    ctx.globalAlpha = 1;
+    ctx.restore();
+  }
+
+  function drawMapWalls(part) {
+    const vL = cam.x - BTILE, vR = cam.x + W + BTILE;
+    const vT = cam.y - MWALL_RISE - BTILE, vB = cam.y + H + BTILE;
+    for (let gy = 0; gy < GH; gy++) {
+      for (let gx = 0; gx < GW; gx++) {
+        if (!isBorderCell(gx, gy)) continue;
+        const isBottom = gy === GH - 1;
+        if (part === 'front' && !isBottom) continue;
+        if (part === 'back' && isBottom) continue;
+        const x = gx * BTILE, y = gy * BTILE;
+        if (x + BTILE < vL || x > vR || y + BTILE < vT || y > vB) continue;
+        if (hasMapWall(gx, gy)) drawMapWallCell(gx, gy);
+        else drawWallRubble(x, y);
+      }
+    }
+  }
+
+  function drawBlockCell(gx, gy, kind) {
+    const x = gx * BTILE, y = gy * BTILE;
+    if (kind === 'wall') { drawBrickWall(x + 2, y + 2, BTILE - 4, BTILE - 4, BLOCK_WALL_RISE); return; }
+    const X0 = x + 2, BW = BTILE - 4;
+    const lidY = y - BLOCK_RISE + 1, lidH = 28;
+    const faceY = lidY + lidH, faceH = y + BTILE - 4 - faceY;
+
+    if (kind === 'fence') {
+      ctx.save();
+      ctx.fillStyle = 'rgba(0,0,0,0.2)';
+      ctx.beginPath(); ctx.ellipse(x + BTILE / 2, y + BTILE - 6, BTILE * 0.5, 10, 0, 0, Math.PI * 2); ctx.fill();
+      const py = y + 8;
+      ctx.strokeStyle = '#7c4a1e'; ctx.lineWidth = 3.5; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(x + 3, py + 16); ctx.lineTo(x + BTILE - 3, py + 16); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(x + 3, py + 30); ctx.lineTo(x + BTILE - 3, py + 30); ctx.stroke();
+      for (let i = 0; i < 3; i++) {
+        const px = x + 8 + i * ((BTILE - 16) / 2);
+        ctx.fillStyle = '#e9c79b'; ctx.strokeStyle = '#7c4a1e'; ctx.lineWidth = 2.2;
+        ctx.beginPath(); ctx.roundRect(px - 3, py + 2, 6, 38, 3); ctx.fill(); ctx.stroke();
+      }
+      ctx.font = '13px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText('🍓', x + 13, py + 10);
+      ctx.fillText('🍓', x + BTILE - 13, py + 12);
+      ctx.restore();
+      return;
+    }
+
+    const isWood = kind === 'wood';
+    const edge = isWood ? '#4b2a10' : '#33404d';
+    ctx.save();
+    ctx.fillStyle = 'rgba(0,0,0,0.22)';
+    ctx.beginPath(); ctx.ellipse(x + BTILE / 2, y + BTILE - 5, BTILE * 0.5, 11, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.lineJoin = 'round';
+
+    // 옆면
+    const faceGrad = ctx.createLinearGradient(0, faceY, 0, faceY + faceH);
+    if (isWood) { faceGrad.addColorStop(0, '#b97a3f'); faceGrad.addColorStop(1, '#7a4a20'); }
+    else { faceGrad.addColorStop(0, '#9aa3ad'); faceGrad.addColorStop(1, '#5b6672'); }
+    ctx.fillStyle = faceGrad; ctx.strokeStyle = edge; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.roundRect(X0, faceY, BW, faceH, 6); ctx.fill(); ctx.stroke();
+    if (isWood) {
+      ctx.strokeStyle = 'rgba(75,42,16,0.5)'; ctx.lineWidth = 1.5;
+      for (let i = 1; i <= 2; i++) {
+        const ly = faceY + (faceH / 3) * i;
+        ctx.beginPath(); ctx.moveTo(X0 + 4, ly); ctx.lineTo(X0 + BW - 4, ly); ctx.stroke();
+      }
+      ctx.strokeStyle = 'rgba(62,34,12,0.35)';
+      ctx.beginPath(); ctx.ellipse(X0 + BW * 0.7, faceY + faceH * 0.55, 4, 8, 0, 0, Math.PI * 2); ctx.stroke();
+    } else {
+      ctx.fillStyle = 'rgba(255,255,255,0.16)';
+      for (let i = 0; i < 8; i++) {
+        const px = X0 + 5 + ((i * 37) % (BW - 10));
+        const py = faceY + 6 + ((i * 53) % Math.max(6, faceH - 12));
+        ctx.beginPath(); ctx.arc(px, py, 2.1, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+
+    // 윗면
+    const lidGrad = ctx.createLinearGradient(0, lidY, 0, lidY + lidH);
+    if (isWood) { lidGrad.addColorStop(0, '#f2c992'); lidGrad.addColorStop(0.55, '#dda86c'); lidGrad.addColorStop(1, '#c08a52'); }
+    else { lidGrad.addColorStop(0, '#e2e8ee'); lidGrad.addColorStop(0.6, '#b7c0c9'); lidGrad.addColorStop(1, '#94a0ac'); }
+    ctx.fillStyle = lidGrad;
+    ctx.beginPath(); ctx.roundRect(X0, lidY, BW, lidH, 7); ctx.fill();
+    ctx.strokeStyle = edge; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.roundRect(X0, lidY, BW, lidH, 7); ctx.stroke();
+
+    if (isWood) {
+      ctx.strokeStyle = 'rgba(150,98,52,0.45)'; ctx.lineWidth = 1.4;
+      for (let i = 1; i <= 2; i++) {
+        const ly = lidY + (lidH / 3) * i;
+        ctx.beginPath(); ctx.moveTo(X0 + 5, ly); ctx.quadraticCurveTo(X0 + BW / 2, ly + 2.5, X0 + BW - 5, ly); ctx.stroke();
+      }
+      ctx.strokeStyle = 'rgba(120,74,32,0.5)';
+      ctx.beginPath(); ctx.ellipse(X0 + BW * 0.3, lidY + lidH * 0.42, 5, 3.2, 0.4, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(X0 + BW * 0.64, lidY + lidH * 0.72, 4, 2.6, -0.3, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = 'rgba(90,60,30,0.5)';
+      [[0.18, 0.26], [0.82, 0.26], [0.18, 0.78], [0.82, 0.78]].forEach((p) => {
+        ctx.beginPath(); ctx.arc(X0 + BW * p[0], lidY + lidH * p[1], 1.6, 0, Math.PI * 2); ctx.fill();
+      });
+    } else {
+      ctx.strokeStyle = 'rgba(255,255,255,0.55)'; ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.moveTo(X0 + 12, lidY + 9); ctx.lineTo(X0 + BW - 16, lidY + 7); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(X0 + 16, lidY + 20); ctx.lineTo(X0 + BW - 10, lidY + 18); ctx.stroke();
+    }
+    // 하이라이트
+    ctx.strokeStyle = 'rgba(255,248,225,0.7)'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(X0 + 6, lidY + 3); ctx.lineTo(X0 + BW - 6, lidY + 3); ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawBuildGhost(gx, gy) {
+    if (gx < -2 || gy < -2 || gx * BTILE > WORLD_W + BTILE || gy * BTILE > WORLD_H + BTILE) return;
+    const x = gx * BTILE, y = gy * BTILE;
+    const border = isBorderCell(gx, gy);
+    const exists = border ? hasMapWall(gx, gy) : !!blockAt(gx, gy);
+    const isErase = buildKind === 'eraser';
+    const rise = (border || buildKind === 'wall') ? (border ? MWALL_RISE : BLOCK_WALL_RISE) : BLOCK_RISE;
+    ctx.save();
+    ctx.setLineDash([7, 5]); ctx.lineWidth = 3;
+    ctx.strokeStyle = isErase ? 'rgba(248,113,113,0.95)' : (exists ? 'rgba(251,191,36,0.95)' : (buildKind === 'wall' ? 'rgba(251,146,60,0.95)' : 'rgba(74,222,128,0.95)'));
+    ctx.fillStyle = isErase ? 'rgba(248,113,113,0.16)' : 'rgba(74,222,128,0.16)';
+    ctx.beginPath(); ctx.roundRect(x + 2, y - rise + 1, BTILE - 4, BTILE + rise - 5, 7);
+    ctx.fill(); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.font = 'bold 15px sans-serif'; ctx.textAlign = 'center'; ctx.globalAlpha = 0.9;
+    const mark = isErase ? (border ? '🔨' : '🗑️')
+      : (border ? (exists ? '🔨' : '🚫') : (exists ? '❌' : (buildKind === 'wall' ? '🧱' : '🪵')));
+    ctx.fillText(mark, x + BTILE / 2, y + BTILE / 2 - 2);
+    ctx.restore();
+  }
+
+  // 날개 · 반짝임
+  function drawWings(x, y, size, t) {
+    const s = size / 70, flap = Math.sin(t * 12) * 0.35;
+    ctx.save();
+    ctx.translate(x, y - 26);
+    ctx.scale(s, s);
+    ctx.globalAlpha = 0.95;
+    [[-1, '#e0f2fe'], [1, '#e0f2fe']].forEach(([dir, col]) => {
+      ctx.save();
+      ctx.scale(dir, 1);
+      ctx.rotate(flap * dir);
+      ctx.fillStyle = col; ctx.strokeStyle = 'rgba(56,189,248,0.9)'; ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(10, -6);
+      ctx.quadraticCurveTo(30, -26, 40, -6);
+      ctx.quadraticCurveTo(32, 6, 12, 4);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.restore();
+    });
+    ctx.restore();
+  }
+  function drawFlySparkles(x, y, t) {
+    ctx.save();
+    for (let i = 0; i < 5; i++) {
+      const a = t * 2 + (i * Math.PI * 2) / 5;
+      const rx = 26 + Math.sin(t * 3 + i) * 6, ry = 10 + Math.cos(t * 2 + i) * 4;
+      const px = x + Math.cos(a) * rx, py = y - 26 + Math.sin(a) * ry - 8;
+      ctx.globalAlpha = 0.35 + Math.abs(Math.sin(t * 4 + i)) * 0.6;
+      ctx.fillStyle = i % 2 ? '#a5f3fc' : '#fef9c3';
+      ctx.beginPath(); ctx.arc(px, py, 2.6, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  // ── 버튼 연결 ──
+  buildBtn.onclick = () => { if (!isAdmin) return; setBuildMode(!buildMode); };
+  flyBtn.onclick = () => { if (!isAdmin) return; setFlying(!player.flying); };
+  buildCloseBtn.onclick = () => setBuildMode(false);
+  buildQuickBtn.onclick = () => quickPlace();
+  buildClearBtn.onclick = () => {
+    if (!blocks.length) { addFloat(player.x, player.y - 50, '지울 블럭이 없어요', '#fde047'); return; }
+    clearAllBlocks();
+    addFloat(player.x, player.y - 50, '❌ 블럭 전체 삭제!', '#fca5a5');
+  };
+  buildWallRestoreBtn.onclick = () => {
+    const n = restoreMapWalls();
+    if (n) addFloat(player.x, player.y - 50, `🔄 기본 맵 벽 ${n}칸 복구!`, '#86efac');
+    else addFloat(player.x, player.y - 50, '복구할 벽이 없어요', '#fde047');
+  };
+  document.querySelectorAll('#buildBar .bk[data-kind]').forEach((b) => {
+    b.onclick = () => {
+      buildKind = b.dataset.kind;
+      document.querySelectorAll('#buildBar .bk[data-kind]').forEach((x) => x.classList.toggle('sel', x === b));
+    };
+  });
+  adminCodeBtn.onclick = askAdminCode;
+  adminOkBtn.onclick = tryAdminCode;
+  adminCancelBtn.onclick = () => adminModal.classList.add('hidden');
+  adminCodeInp.addEventListener('keydown', (e) => { if (e.key === 'Enter') tryAdminCode(); });
+  cv.addEventListener('pointerdown', (e) => {
+    if (!running || !isAdmin || !buildMode || duel.active) return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    const c = cellFromScreen(e.clientX, e.clientY);
+    handleBuildTap(c.gx, c.gy);
+  });
+  // ═══ 검증용 임시 하네스 (테스트 사본 전용) ═══
+  let tw = { dx: 0, dy: 0 };
+  const dbgEl = document.createElement('div');
+  dbgEl.style.cssText = 'position:fixed;left:8px;top:56px;z-index:99;background:rgba(0,0,0,0.8);color:#4ade80;font:12px monospace;padding:4px 6px;border-radius:6px;white-space:pre;pointer-events:none;';
+  document.body.appendChild(dbgEl);
+  function twState() {
+    const probeX = player.x + (tw.dx || 1) * 26, probeY = player.y + tw.dy * 26;
+    return {
+      x: Math.round(player.x), y: Math.round(player.y), z: Math.round(player.z || 0),
+      sup: supportHeightAt(player.x, player.y), fly: !!player.flying,
+      right: wallBlockedAt(player.x + 26, player.y, player.z || 0) ? 'BLOCK' : 'free',
+      rightWallKind: (function () { const b = blockAt(Math.floor((player.x + 26) / BTILE), Math.floor(player.y / BTILE)); return b ? b.kind + '(h' + BLOCK_KINDS[b.kind].h + ')' : '-'; })(),
+      mapW: mapWallBlockedAt(probeX, probeY) ? 'BLOCK' : 'free',
+      removed: removedWalls.size, blocks: blocks.length
+    };
+  }
+  setInterval(() => {
+    if (running && (tw.dx || tw.dy)) movePlayer(tw.dx * 185 * 0.033, tw.dy * 185 * 0.033);
+    const s = twState();
+    dbgEl.textContent = `x=${s.x} y=${s.y} z=${s.z} sup=${s.sup} fly=${s.fly}\n오른쪽: ${s.right} ${s.rightWallKind}\n맵벽앞: ${s.mapW} 허문칸=${s.removed} 블럭=${s.blocks}\ntw dx=${tw.dx} dy=${tw.dy}`;
+  }, 33);
+  window.addEventListener('keydown', (e) => {
+    const k = e.key.toLowerCase();
+    if (k === 'm') tw.dx = tw.dx === 1 ? 0 : 1;
+    else if (k === 'n') tw.dx = tw.dx === -1 ? 0 : -1;
+    else if (k === 'k') tw.dy = tw.dy === -1 ? 0 : -1;
+    else if (k === 'j') tw.dy = tw.dy === 1 ? 0 : 1;
+    else if (k === 'v') tw.dx = 0, tw.dy = 0;
+  });
+
+  loadBlocks();
+  loadWalls();
+  applyAdminUI();
+
+  function upCost() { return Math.floor(50 * Math.pow(1.65, player.spdLv - 1)); }
+  function baseUpCost() { return Math.floor(250 * Math.pow(1.85, player.maxSlots - 6)); }
+  function totalInc() { return player.base.reduce((s, b) => s + b.inc, 0); }
+  function fmt(n) {
+    if (n >= 1e6) return (n / 1e6).toFixed(1) + 'M';
+    if (n >= 1e3) return (n / 1e3).toFixed(1) + 'K';
+    return Math.floor(n).toLocaleString();
+  }
+  function addFloat(x, y, text, color = '#fff') { floats.push({ x, y, text, color, life: 1.1 }); }
+  function addSparks(x, y, color) {
+    for (let i = 0; i < 10; i++) {
+      const a = Math.random() * Math.PI * 2, sp = 60 + Math.random() * 120;
+      sparks.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, color, life: 0.45 });
+    }
+  }
+
+  function saveOnline() {
+    localStorage.setItem('ns_on_money', String(Math.floor(player.money)));
+    localStorage.setItem('ns_on_spdlv', String(player.spdLv));
+    localStorage.setItem('ns_on_activespdlv', String(player.activeSpdLv || player.spdLv));
+    localStorage.setItem('ns_on_slots', String(player.maxSlots));
+    localStorage.setItem('ns_on_base', JSON.stringify(player.base));
+    localStorage.setItem('ns_on_bag', JSON.stringify(player.bag));
+    localStorage.setItem('ns_on_animal', myAnimal);
+    localStorage.setItem('ns_on_outfit', myOutfit);
+  }
+  function loadOnline() {
+    player.money = Number(localStorage.getItem('ns_on_money') || '0');
+    player.spdLv = Math.max(1, Number(localStorage.getItem('ns_on_spdlv') || '1'));
+    player.activeSpdLv = Math.min(player.spdLv, Math.max(1, Number(localStorage.getItem('ns_on_activespdlv') || player.spdLv)));
+    player.maxSlots = Math.min(MAX_SLOTS, Math.max(6, Number(localStorage.getItem('ns_on_slots') || '6')));
+    try { player.base = JSON.parse(localStorage.getItem('ns_on_base') || '[]'); } catch { player.base = []; }
+    try { player.bag = JSON.parse(localStorage.getItem('ns_on_bag') || '[]'); } catch { player.bag = []; }
+  }
+  loadOnline();
+
+  function initLocalWorld() {
+    loadOnline();
+    missiles = []; bullets = []; telegraphs = [];
+    gunGrantTimer = 3600;
+    guards = [];
+    ZONES.forEach((z, zi) => {
+      if (z.guardSpd > 0) {
+        const isDiaBoss = z.img === 'milk_diamond';
+        const isCakeBoss = z.img === 'cupcake';
+        const isBoss = isDiaBoss || isCakeBoss;
+        guards.push({
+          zoneIdx: zi, isBoss, bossType: isDiaBoss ? 'diamond' : (isCakeBoss ? 'cupcake' : null),
+          shotCd: isDiaBoss ? 7.0 : (isCakeBoss ? 5.0 : 0),
+          x: (z.x0 + z.x1) * 0.5, y: WORLD_H * (zi % 2 === 0 ? 0.35 : 0.65),
+          homeX: (z.x0 + z.x1) * 0.5, homeY: WORLD_H * 0.5, dir: -1, spd: z.guardSpd, stun: 0, awake: false, walk: 0
+        });
+      }
+    });
+    spawns = [];
+    ZONES.forEach((z, zi) => {
+      if (!z.berry) return;
+      for (let k = 0; k < 3; k++) {
+        spawns.push({
+          zoneIdx: zi, x: z.x0 + 60 + Math.random() * (z.x1 - z.x0 - 120), y: 90 + Math.random() * (WORLD_H - 180),
+          berry: { name: z.berry, img: z.img, inc: z.inc, weight: z.weight, hold: z.hold }
+        });
+      }
+    });
+  }
+
+  function updateJoy(cx, cy) {
+    const r = joyPad.getBoundingClientRect();
+    const ox = r.left + r.width / 2, oy = r.top + r.height / 2;
+    const rawDx = cx - ox, rawDy = cy - oy;
+    let vx = rawDx, vy = rawDy;
+    if (isPortrait) {
+      if (rotMode === 'ccw') { vx = -rawDy; vy = rawDx; }
+      else { vx = rawDy; vy = -rawDx; }
+    }
+    const maxR = 34, len = Math.hypot(vx, vy);
+    if (len > 4) {
+      joy.dx = vx / len; joy.dy = vy / len;
+      const cl = Math.min(len, maxR);
+      joyKnob.style.transform = `translate(calc(-50% + ${(vx / len) * cl}px), calc(-50% + ${(vy / len) * cl}px))`;
+    } else {
+      joy.dx = 0; joy.dy = 0;
+      joyKnob.style.transform = 'translate(-50%, -50%)';
+    }
+  }
+  joyPad.addEventListener('pointerdown', (e) => {
+    if (!running) return;
+    joy.id = e.pointerId; joy.active = true;
+    joyPad.setPointerCapture(e.pointerId); updateJoy(e.clientX, e.clientY);
+  });
+  joyPad.addEventListener('pointermove', (e) => { if (joy.active && e.pointerId === joy.id) updateJoy(e.clientX, e.clientY); });
+  function endJoy(e) {
+    if (e.pointerId !== joy.id) return;
+    joy.active = false; joy.dx = 0; joy.dy = 0; joy.id = null;
+    joyKnob.style.transform = 'translate(-50%, -50%)';
+  }
+  joyPad.addEventListener('pointerup', endJoy);
+  joyPad.addEventListener('pointercancel', endJoy);
+
+  stealBtn.addEventListener('contextmenu', (e) => e.preventDefault());
+  stealBtn.addEventListener('pointerdown', (e) => {
+    e.preventDefault(); e.stopPropagation();
+    if (!running || !nearTarget || player.carrying || player.stun > 0) return;
+    try { stealBtn.setPointerCapture(e.pointerId); } catch {}
+    holdingSteal = true; stealBtn.classList.add('holding');
+  });
+  stealBtn.addEventListener('pointerup', () => { holdingSteal = false; stealBtn.classList.remove('holding'); });
+  window.addEventListener('pointerup', () => { holdingSteal = false; stealBtn.classList.remove('holding'); });
+
+  batBtn.addEventListener('pointerdown', (e) => {
+    e.stopPropagation();
+    if (!running) return;
+    if (duel.active) {
+      if (duel.winner || duel.myCd > 0) return;
+      duel.myCd = 0.7;
+      duel.bullets.push({ x: player.x + 24, y: player.y - 24, vx: 520, vy: 0, fromMe: true });
+      if (client && client.connected) {
+        client.publish(`nonsan-sb/${roomCode}/duel/shot`, JSON.stringify({ from: myNick, y: player.y }));
+      }
+      return;
+    }
+    if (player.batCd > 0 || player.stun > 0) return;
+    player.batCd = 1.8; player.swing = 0.25;
+    Object.entries(others).forEach(([oid, o]) => {
+      if (!isSafeZone(o.x) && Math.hypot(o.x - player.x, o.y - player.y) < 95) {
+        if (client) client.publish(`nonsan-sb/${roomCode}/hit/${oid}`, JSON.stringify({ by: myNick }));
+        addSparks(o.x, o.y, '#fde047');
+        addFloat(o.x, o.y - 40, `🏏 ${o.nick} 쾅!`, '#fde047');
+      }
+    });
+    guards.forEach((g) => {
+      if (Math.hypot(g.x - player.x, g.y - player.y) < 105) {
+        g.stun = 2.6; addSparks(g.x, g.y, '#fde047');
+        addFloat(g.x, g.y - 40, '🏏 수호자 기절!', '#fde047');
+      }
+    });
+  });
+
+  gunBtn.addEventListener('pointerdown', (e) => {
+    e.stopPropagation();
+    if (!running) return;
+    if (duel.active) {
+      if (duel.winner || duel.myCd > 0) return;
+      duel.myCd = 0.7;
+      duel.bullets.push({ x: player.x + 24, y: player.y - 24, vx: 520, vy: 0, fromMe: true });
+      if (client && client.connected) {
+        client.publish(`nonsan-sb/${roomCode}/duel/shot`, JSON.stringify({ from: myNick, y: player.y }));
+      }
+      return;
+    }
+    if (player.pistolTime <= 0 || player.pistolCd > 0 || player.stun > 0) return;
+    player.pistolCd = 5.0;
+    let vx = player.dir * 540, vy = 0;
+    let bestD = 750, targetG = null;
+    guards.forEach((g) => {
+      const d = Math.hypot(g.x - player.x, g.y - player.y);
+      if (d < bestD) { bestD = d; targetG = g; }
+    });
+    if (targetG) {
+      const len = Math.hypot(targetG.x - player.x, targetG.y - player.y) || 1;
+      vx = ((targetG.x - player.x) / len) * 560;
+      vy = ((targetG.y - player.y) / len) * 560;
+    }
+    bullets.push({ x: player.x, y: player.y - 26, vx, vy, life: 1.5 });
+    addFloat(player.x, player.y - 45, '🔫 탕!!', '#60a5fa');
+  });
+
+  upBtn.addEventListener('click', () => {
+    const c = upCost();
+    if (player.money < c) return;
+    player.money -= c; player.spdLv += 1; player.activeSpdLv = player.spdLv;
+    saveOnline();
+    addSparks(player.x, player.y, '#4ade80');
+    addFloat(player.x, player.y - 40, `⚡ 속도 Lv.${player.spdLv} UP!`, '#4ade80');
+    updateUI();
+  });
+
+  baseBtn.addEventListener('click', () => {
+    if (player.maxSlots >= MAX_SLOTS) return;
+    const c = baseUpCost();
+    if (player.money < c) return;
+    player.money -= c; player.maxSlots += 1;
+    saveOnline();
+    addSparks(player.x, player.y, '#fbbf24');
+    addFloat(player.x, player.y - 40, `🏡 기지 확장! (${player.maxSlots}/${MAX_SLOTS}칸)`, '#fde047');
+    updateUI();
+  });
+
+  function updateUI() {
+    moneyEl.textContent = `💰 ${fmt(player.money)}원`;
+    incEl.textContent = `+${fmt(totalInc())}/초 · ⚡Lv.${player.activeSpdLv}/${player.spdLv} · 🏡${player.base.length}/${player.maxSlots}`;
+    const c = upCost();
+    upCostEl.textContent = `${fmt(c)}`;
+    upBtn.disabled = player.money < c;
+    if (player.maxSlots >= MAX_SLOTS) { baseBtn.textContent = '🏡MAX'; baseBtn.disabled = true; }
+    else {
+      const bc = baseUpCost();
+      baseBtn.innerHTML = `🏡+ ${fmt(bc)}`;
+      baseBtn.disabled = player.money < bc;
+    }
+    batBtn.classList.toggle('cd', player.batCd > 0);
+    stealBtn.classList.toggle('off', !nearTarget || !!player.carrying || player.stun > 0);
+    gunBtn.classList.toggle('off', player.pistolTime <= 0 || player.pistolCd > 0 || player.stun > 0);
+    bagCountEl.textContent = player.bag.length;
+    shopBtn.style.display = (!duel.active && Math.hypot(player.x - 120, player.y - 650) < 62) ? 'inline-block' : 'none';
+    gunBtn.innerHTML = player.pistolTime > 0 ? (player.pistolCd > 0 ? `🔫<br>${Math.ceil(player.pistolCd)}s` : `🔫<br>${Math.ceil(player.pistolTime)}s`) : '🔫<br>권총';
+    const now = Date.now();
+    Object.keys(others).forEach((k) => { if (now - (others[k].ts || 0) > 6000) delete others[k]; });
+    roomBadge.textContent = `${roomCode === 'public-plaza' ? '🌐광장' : roomCode} · ${1 + Object.keys(others).length}명`;
+  }
+
+  function syncMe() {
+    if (!client || !client.connected) return;
+    const now = Date.now();
+    client.publish(`nonsan-sb/${roomCode}/pos/${myId}`, JSON.stringify({
+      nick: myNick, lifetimeId: myLifetimeId, animal: myAnimal, outfit: myOutfit,
+      x: Math.round(player.x), y: Math.round(player.y), z: Math.round(player.z || 0), dir: player.dir,
+      fly: player.flying ? 1 : 0,
+      carrying: player.carrying ? player.carrying.img : null,
+      ts: now
+    }));
+    client.publish(`nonsan-sb/presence/${encodeURIComponent(myNick)}`, JSON.stringify({
+      nick: myNick, lifetimeId: myLifetimeId, room: roomCode, ts: now
+    }));
+    if (myLifetimeId) {
+      client.publish(`nonsan-sb/presence/${encodeURIComponent(myLifetimeId)}`, JSON.stringify({
+        nick: myNick, lifetimeId: myLifetimeId, key: myLifetimeId, room: roomCode, ts: now
+      }));
+    }
+  }
+
+  function exitDuel() {
+    if (!duel.active) return;
+    duel.active = false;
+    duelCooldown = 3.5;
+    player.x = duel.savedX; player.y = duel.savedY;
+    duelBtn.style.display = 'inline-block';
+    exitDuelBtn.style.display = 'none';
+  }
+
+  function stepDuel(dt) {
+    if (duel.winner) {
+      duel.endTimer -= dt;
+      if (duel.endTimer <= 0) {
+        exitDuel();
+      }
+      floats = floats.filter((f) => { f.y -= 30 * dt; f.life -= dt; return f.life > 0; });
+      sparks = sparks.filter((s) => { s.x += s.vx * dt; s.y += s.vy * dt; s.life -= dt; return s.life > 0; });
+      drawDuel();
+      return;
+    }
+    if (duel.myCd > 0) duel.myCd = Math.max(0, duel.myCd - dt);
+    if (duel.oppCd > 0) duel.oppCd = Math.max(0, duel.oppCd - dt);
+
+    const bTop = H * 0.28, bBot = H * 0.72;
+    if (joy.active) {
+      player.x = Math.max(70, Math.min(W * 0.46, player.x + joy.dx * 220 * dt));
+      player.y = Math.max(bTop + 24, Math.min(bBot - 16, player.y + joy.dy * 220 * dt));
+      if (Math.abs(joy.dx) > 0.1) player.dir = joy.dx >= 0 ? 1 : -1;
+      player.walk += dt * 14;
+    } else player.walk = 0;
+
+    // 실시간 위치 동기화
+    duel.syncT += dt;
+    if (client && client.connected && duel.syncT >= 0.06) {
+      duel.syncT = 0;
+      client.publish(`nonsan-sb/${roomCode}/duel/pos`, JSON.stringify({ from: myNick, y: player.y }));
+    }
+
+    // AI opponent fallback if no real other player
+    const hasOther = Object.keys(others).length > 0;
+    if (!hasOther) {
+      duel.oppY = H * 0.5 + Math.sin(performance.now() / 320) * (bBot - bTop) * 0.35;
+      if (duel.oppCd <= 0) {
+        duel.oppCd = 1.2 + Math.random() * 0.8;
+        duel.bullets.push({ x: W - 140, y: duel.oppY - 24, vx: -520, vy: 0, fromMe: false });
+      }
+    }
+    const oppY = duel.oppY || H * 0.5;
+
+    duel.bullets = duel.bullets.filter((b) => {
+      b.x += b.vx * dt; b.y += b.vy * dt;
+      if (b.fromMe) {
+        if (Math.hypot(b.x - (W - 140), b.y - (oppY - 24)) < 36) {
+          addSparks(W - 140, oppY - 24, '#ff4d6d');
+          duel.oppHp -= 1;
+          if (duel.oppHp <= 0) {
+            duel.winner = myNick; duel.endTimer = 2.8;
+            if (!hasOther) {
+              player.money += 1000;
+              addFloat(W * 0.5, H * 0.25, `🏆 ${myNick} 승리!! (+1,000원 보너스)`, '#fde047');
+            } else {
+              addFloat(W * 0.5, H * 0.25, `🏆 ${myNick} 승리!! 상대 보물 획득 중!`, '#fde047');
+            }
+          }
+          return false;
+        }
+      } else {
+        if (Math.hypot(b.x - player.x, b.y - (player.y - 24)) < 32) {
+          addSparks(player.x, player.y - 24, '#ff4d6d');
+          duel.myHp -= 1;
+          if (duel.myHp <= 0) {
+            duel.winner = duel.oppNick; duel.endTimer = 2.8;
+            if (player.base.length > 0) {
+              player.base.sort((a, b) => b.inc - a.inc);
+              const lost = player.base.shift();
+              if (client && client.connected) {
+                client.publish(`nonsan-sb/${roomCode}/duel/loot`, JSON.stringify({ to: duel.oppNick, item: lost }));
+              }
+              addFloat(W * 0.5, H * 0.25, `😭 패배... [${lost.name}]을(를) 뺏겼습니다!`, '#ef4444');
+            } else {
+              addFloat(W * 0.5, H * 0.25, `😭 패배!`, '#ef4444');
+            }
+          }
+          return false;
+        }
+      }
+      return b.x > 0 && b.x < W;
+    });
+
+    floats = floats.filter((f) => { f.y -= 24 * dt; f.life -= dt; return f.life > 0; });
+    sparks = sparks.filter((s) => { s.x += s.vx * dt; s.y += s.vy * dt; s.life -= dt; return s.life > 0; });
+    gunBtn.classList.toggle('off', duel.myCd > 0);
+    drawDuel();
+  }
+
+  function drawDuel() {
+    ctx.clearRect(0, 0, W, H);
+    ctx.fillStyle = '#fbcfe8'; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#f472b6';
+    for (let x = 20; x < W; x += 90) {
+      ctx.beginPath(); ctx.arc(x + Math.sin(performance.now() / 400 + x) * 10, H * 0.15, 18, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(x - Math.sin(performance.now() / 400 + x) * 10, H * 0.85, 22, 0, Math.PI * 2); ctx.fill();
+    }
+    const bTop = H * 0.28, bH = H * 0.44;
+    ctx.fillStyle = '#92400e'; ctx.fillRect(40, bTop, W - 80, bH);
+    ctx.fillStyle = '#b45309';
+    for (let x = 48; x < W - 54; x += 28) ctx.fillRect(x, bTop + 6, 22, bH - 12);
+    ctx.fillStyle = '#ef4444';
+    ctx.fillRect(40, bTop - 6, W - 80, 8); ctx.fillRect(40, bTop + bH - 2, W - 80, 8);
+    ctx.strokeStyle = '#fde047'; ctx.lineWidth = 4; ctx.setLineDash([8, 8]);
+    ctx.beginPath(); ctx.moveTo(W * 0.5, bTop); ctx.lineTo(W * 0.5, bTop + bH); ctx.stroke(); ctx.setLineDash([]);
+
+    const oppY = duel.oppY || H * 0.5;
+    const myYel = duel.myTeam === 'yellow';
+    ctx.fillStyle = myYel ? 'rgba(250, 204, 21, 0.38)' : 'rgba(34, 197, 94, 0.38)';
+    ctx.strokeStyle = myYel ? '#facc15' : '#22c55e'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.ellipse(player.x, player.y + 4, 34, 14, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+    ctx.fillStyle = !myYel ? 'rgba(250, 204, 21, 0.38)' : 'rgba(34, 197, 94, 0.38)';
+    ctx.strokeStyle = !myYel ? '#facc15' : '#22c55e';
+    ctx.beginPath(); ctx.ellipse(W - 140, oppY + 4, 34, 14, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+    drawCustomChar(myAnimal, myOutfit, player.x, player.y, 76, player.dir, Math.abs(Math.sin(player.walk)) * 5);
+    drawCustomChar('bear', '#22c55e', W - 140, oppY, 76, -1, 0);
+
+    ctx.font = 'bold 15px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillStyle = myYel ? '#fde047' : '#86efac';
+    ctx.fillText((myYel ? '💛 노랑팀 ' : '💚 초록팀 ') + '❤️'.repeat(Math.max(0, duel.myHp)), player.x, player.y - 72);
+    ctx.fillStyle = !myYel ? '#fde047' : '#86efac';
+    ctx.fillText((!myYel ? '💛 노랑팀 ' : '💚 초록팀 ') + '❤️'.repeat(Math.max(0, duel.oppHp)), W - 140, oppY - 72);
+
+    duel.bullets.forEach((b) => {
+      ctx.fillStyle = '#ff4d6d'; ctx.beginPath(); ctx.arc(b.x, b.y, 10, 0, Math.PI * 2); ctx.fill();
+      ctx.font = '16px sans-serif'; ctx.fillText('🍓', b.x, b.y + 5);
+    });
+    sparks.forEach((s) => {
+      ctx.globalAlpha = Math.max(0, s.life * 2); ctx.fillStyle = s.color;
+      ctx.beginPath(); ctx.arc(s.x, s.y, 4, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1;
+    });
+    floats.forEach((f) => {
+      ctx.globalAlpha = Math.max(0, f.life); ctx.fillStyle = f.color;
+      ctx.strokeStyle = 'rgba(0,0,0,0.65)'; ctx.lineWidth = 3;
+      ctx.font = 'bold 18px sans-serif'; ctx.textAlign = 'center';
+      ctx.strokeText(f.text, f.x, f.y); ctx.fillText(f.text, f.x, f.y); ctx.globalAlpha = 1;
+    });
+  }
+
+  function step(ts) {
+    if (!running) return;
+    if (!lastTs) lastTs = ts;
+    const dt = Math.min(0.05, (ts - lastTs) / 1000);
+    lastTs = ts;
+    if (duel.active) { stepDuel(dt); requestAnimationFrame(step); return; }
+
+    secAccum += dt;
+    if (secAccum >= 1) {
+      secAccum -= 1;
+      player.money += totalInc();
+      saveOnline();
+      const berryZones = ZONES.map((z, idx) => ({ z, idx })).filter((o) => o.z.berry);
+      if (spawns.length < 24) {
+        const pick = berryZones[Math.floor(Math.random() * berryZones.length)];
+        const z = pick.z;
+        spawns.push({
+          zoneIdx: pick.idx, x: z.x0 + 60 + Math.random() * (z.x1 - z.x0 - 120), y: 90 + Math.random() * (WORLD_H - 180),
+          berry: { name: z.berry, img: z.img, inc: z.inc, weight: z.weight, hold: z.hold }
+        });
+      }
+    }
+
+    syncAccum += dt;
+    if (syncAccum >= 0.08) { syncAccum = 0; syncMe(); }
+
+    if (player.stun > 0) player.stun = Math.max(0, player.stun - dt);
+    if (player.batCd > 0) player.batCd = Math.max(0, player.batCd - dt);
+    if (player.swing > 0) player.swing = Math.max(0, player.swing - dt);
+    if (player.pistolTime > 0) player.pistolTime = Math.max(0, player.pistolTime - dt);
+    if (player.pistolCd > 0) player.pistolCd = Math.max(0, player.pistolCd - dt);
+
+    // 초록색 결투 텔레포트 발판
+    if (duelCooldown > 0) duelCooldown = Math.max(0, duelCooldown - dt);
+    if (!duel.active && duelCooldown <= 0 && Math.hypot(player.x - 350, player.y - 350) < 38) {
+      startDuel();
+    }
+
+    const baseSpd = 185 + ((player.activeSpdLv || player.spdLv) - 1) * 34;
+    const carryMult = player.carrying ? Math.max(0.45, 1 - player.carrying.weight) : 1;
+    if (player.stun <= 0 && joy.active && !holdingSteal) {
+      movePlayer(joy.dx * baseSpd * carryMult * dt, joy.dy * baseSpd * carryMult * dt);
+      if (Math.abs(joy.dx) > 0.1) player.dir = joy.dx >= 0 ? 1 : -1;
+      player.walk += dt * 14;
+    } else player.walk = 0;
+
+    const targetCamX = Math.max(-MW_OUT, Math.min(WORLD_W + MW_OUT - W, player.x - W * 0.42));
+    const targetCamY = Math.max(-MW_OUT, Math.min(WORLD_H + MW_OUT - H, player.y - H * 0.5));
+    cam.x += (targetCamX - cam.x) * Math.min(1, dt * 8);
+    cam.y += (targetCamY - cam.y) * Math.min(1, dt * 8);
+
+    nearTarget = null;
+    if (!player.carrying && player.stun <= 0) {
+      let best = 90;
+      spawns.forEach((s) => { const d = Math.hypot(s.x - player.x, s.y - player.y); if (d < best) { best = d; nearTarget = s; } });
+    }
+
+    if (holdingSteal && nearTarget && !player.carrying && player.stun <= 0) {
+      stealProg += dt / nearTarget.berry.hold;
+      if (stealProg >= 1) {
+        stealProg = 0; holdingSteal = false; stealBtn.classList.remove('holding');
+        const idx = spawns.indexOf(nearTarget);
+        if (idx >= 0) spawns.splice(idx, 1);
+        player.carrying = nearTarget.berry;
+        const g = guards.find((gg) => gg.zoneIdx === nearTarget.zoneIdx);
+        if (g) g.awake = true;
+        addSparks(player.x, player.y, '#ff4d6d');
+        addFloat(player.x, player.y - 45, `${player.carrying.name} 훔쳤다!`, '#fff');
+      }
+    } else stealProg = 0;
+
+    if (player.carrying && player.x <= SAFE_X) {
+      const got = player.carrying; player.carrying = null;
+      guards.forEach((g) => { g.awake = false; });
+      if (player.base.length < player.maxSlots) player.base.push(got);
+      else {
+        player.base.sort((a, b) => a.inc - b.inc);
+        if (got.inc > player.base[0].inc) player.base[0] = got;
+      }
+      player.money += got.inc * 2;
+      addSparks(player.x, player.y, '#4ade80');
+      addFloat(player.x, player.y - 45, `${got.name} 등록! +${fmt(got.inc)}/초`, '#4ade80');
+    }
+
+    guards.forEach((g) => {
+      if (g.stun > 0) { g.stun = Math.max(0, g.stun - dt); return; }
+      if (g.isBoss) {
+        g.shotCd = Math.max(0, g.shotCd - dt);
+        if (g.shotCd <= 0 && !isSafeZone(player.x) && Math.hypot(player.x - g.x, player.y - g.y) < 580) {
+          if (g.bossType === 'diamond') {
+            telegraphs.push({ kind: 'missile', g, tx: player.x, ty: player.y, sx: g.x, sy: g.y - 26, timer: 0.9 });
+            g.shotCd = 7.0;
+          } else if (g.bossType === 'cupcake' && player.carrying && player.carrying.img === 'cupcake') {
+            telegraphs.push({ kind: 'rifle', g, tx: player.x, ty: player.y, sx: g.x, sy: g.y - 26, timer: 0.85 });
+            g.shotCd = 5.0;
+          }
+        }
+      }
+      const chasing = g.awake && player.carrying && !isSafeZone(player.x);
+      const tx = chasing ? player.x : g.homeX;
+      const ty = chasing ? player.y : g.homeY + Math.sin(ts / 900 + g.zoneIdx) * 140;
+      const vx = tx - g.x, vy = ty - g.y, len = Math.hypot(vx, vy);
+      if (len > 4) {
+        const sp = chasing ? g.spd : 55;
+        const nx = g.x + (vx / len) * sp * dt;
+        const ny = g.y + (vy / len) * sp * dt;
+        if (!isSafeZone(nx)) g.x = nx;
+        g.y = ny;
+        g.dir = vx >= 0 ? 1 : -1; g.walk += dt * 10;
+      }
+      if (chasing && !isSafeZone(player.x) && !player.flying && Math.hypot(player.x - g.x, player.y - g.y) < 42 && player.stun <= 0) {
+        player.stun = 1.4; g.awake = false;
+        if (player.carrying) { spawns.push({ zoneIdx: g.zoneIdx, x: player.x, y: player.y, berry: player.carrying }); player.carrying = null; }
+        player.x = 200;
+        addFloat(player.x, player.y - 45, '🚨 수호자에게 잡혔다!', '#ef4444');
+      }
+    });
+
+    // 발밑 높이 — 블럭을 밟고 서거나 뛰어넘기 / 날기
+    const supH = player.flying ? 0 : supportHeightAt(player.x, player.y);
+    player.groundZ = supH;
+    if (player.flying) {
+      player.vz = 0;
+      player.z += (FLY_Z - player.z) * Math.min(1, dt * 6);
+    } else if (player.z > supH + 0.01 || player.vz !== 0) {
+      player.z = player.z + player.vz * dt;
+      player.vz -= 980 * dt;
+      if (player.z <= supH) { player.z = supH; player.vz = 0; }
+    } else {
+      player.z = supH; player.vz = 0;
+    }
+
+    // 1시간마다 랜덤 플레이어 1명에게 딸기 권총 지급 (1분 뒤 소멸)
+    gunGrantTimer -= dt;
+    if (gunGrantTimer <= 0) {
+      gunGrantTimer = 3600;
+      const allIds = [myId, ...Object.keys(others)].sort();
+      if (allIds[0] === myId) {
+        const winId = allIds[Math.floor(Math.random() * allIds.length)];
+        const winNick = winId === myId ? myNick : (others[winId]?.nick || '플레이어');
+        if (client && client.connected) {
+          client.publish(`nonsan-sb/${roomCode}/gun`, JSON.stringify({ winnerId: winId, winnerNick: winNick }));
+        } else {
+          player.pistolTime = 60.0; player.pistolCd = 0;
+          addSparks(player.x, player.y, '#60a5fa');
+          addFloat(player.x, player.y - 50, '🔫 1시간 랜덤 딸기 권총 당첨! (1분)', '#60a5fa');
+        }
+      }
+    }
+
+    bullets = bullets.filter((b) => {
+      b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt;
+      let hit = false;
+      guards.forEach((g) => {
+        if (!hit && Math.hypot(b.x - g.x, b.y - (g.y - 24)) < 48) {
+          g.stun = 20.0; hit = true;
+          addSparks(g.x, g.y, '#60a5fa');
+          addFloat(g.x, g.y - 55, g.isBoss ? '🔫 보스 20초 기절!!' : '🔫 20초 기절!!', '#60a5fa');
+        }
+      });
+      Object.entries(others).forEach(([oid, o]) => {
+        if (!hit && !isSafeZone(o.x) && Math.hypot(b.x - o.x, b.y - (o.y - 24)) < 40) {
+          hit = true;
+          if (client) client.publish(`nonsan-sb/${roomCode}/hit/${oid}`, JSON.stringify({ by: myNick }));
+          addFloat(o.x, o.y - 45, `🔫 ${o.nick} 명중!`, '#60a5fa');
+        }
+      });
+      return !hit && b.life > 0;
+    });
+
+    telegraphs = telegraphs.filter((t) => {
+      t.timer -= dt;
+      if (t.timer <= 0 && t.g.stun <= 0) {
+        const len = Math.hypot(t.tx - t.sx, t.ty - t.sy) || 1;
+        const sp = t.kind === 'rifle' ? 620 : 320;
+        missiles.push({ kind: t.kind, x: t.sx, y: t.sy, vx: ((t.tx - t.sx) / len) * sp, vy: ((t.ty - t.sy) / len) * sp, life: 2.4 });
+        return false;
+      }
+      return t.timer > 0 && t.g.stun <= 0;
+    });
+
+    missiles = missiles.filter((m) => {
+      m.x += m.vx * dt; m.y += m.vy * dt; m.life -= dt;
+      if (isSafeZone(m.x)) return false;
+      let hit = false;
+      if (!player.flying && !isSafeZone(player.x) && player.stun <= 0 && Math.hypot(m.x - player.x, m.y - (player.y - 24)) < 32) {
+        hit = true; player.stun = 1.2;
+        if (player.carrying) {
+          spawns.push({ zoneIdx: ZONES.length - 1, x: player.x, y: player.y, berry: player.carrying });
+          player.carrying = null;
+        }
+        player.x = 200;
+        addFloat(player.x, player.y - 45, m.kind === 'rifle' ? '💥 딸기 소총 명중!' : '💥 딸기 미사일 명중!', '#ef4444');
+      }
+      return !hit && m.life > 0;
+    });
+
+    floats = floats.filter((f) => { f.y -= 30 * dt; f.life -= dt; return f.life > 0; });
+    sparks = sparks.filter((s) => { s.x += s.vx * dt; s.y += s.vy * dt; s.life -= dt; return s.life > 0; });
+    updateUI();
+    draw();
+    requestAnimationFrame(step);
+  }
+
+  function drawMilkBottle(x, y, size, kind, bob = 0) {
+    const pal = {
+      milk_pink:    { body: '#fbcfe8', cap: '#f43f5e', glow: 'rgba(244,63,94,0.35)' },
+      milk_emerald: { body: '#6ee7b7', cap: '#059669', glow: 'rgba(16,185,129,0.4)' },
+      milk_gold:    { body: '#fde047', cap: '#d97706', glow: 'rgba(250,204,21,0.5)' },
+      milk_diamond: { body: '#a5f3fc', cap: '#0284c7', glow: 'rgba(34,211,238,0.6)' }
+    }[kind];
+    if (!pal) return;
+    ctx.save(); ctx.translate(x, y - bob);
+    const s = size / 48; ctx.scale(s, s);
+    ctx.fillStyle = pal.glow; ctx.beginPath(); ctx.arc(0, -24, 24, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.roundRect(-13, -34, 26, 32, 7); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = pal.body; ctx.beginPath(); ctx.roundRect(-11, -24, 22, 20, 5); ctx.fill();
+    ctx.fillStyle = pal.cap; ctx.beginPath(); ctx.roundRect(-8, -42, 16, 9, 3); ctx.fill(); ctx.stroke();
+    ctx.font = '14px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText(kind === 'milk_diamond' ? '💎' : (kind === 'milk_gold' ? '👑' : '🍓'), 0, -10);
+    ctx.restore();
+  }
+
+  function drawCupcake(x, y, size, bob = 0) {
+    ctx.save();
+    ctx.translate(x, y - bob);
+    const s = size / 48; ctx.scale(s, s);
+    ctx.fillStyle = '#b45309';
+    ctx.beginPath(); ctx.moveTo(-16, 2); ctx.lineTo(-12, 18); ctx.lineTo(12, 18); ctx.lineTo(16, 2); ctx.closePath();
+    ctx.fill(); ctx.strokeStyle = '#78350f'; ctx.lineWidth = 1.5; ctx.stroke();
+    ctx.fillStyle = '#f472b6';
+    ctx.beginPath(); ctx.arc(0, -2, 18, Math.PI, 0); ctx.fill();
+    ctx.fillStyle = '#fbcfe8';
+    ctx.beginPath(); ctx.arc(-8, 0, 7, 0, Math.PI * 2); ctx.arc(0, -3, 8, 0, Math.PI * 2); ctx.arc(8, 0, 7, 0, Math.PI * 2); ctx.fill();
+    ctx.font = '16px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('🍓', 0, -14);
+    ctx.restore();
+  }
+
+  function drawCustomChar(animal, outfit, x, y, size, dir = 1, bob = 0) {
+    ctx.save();
+    ctx.translate(x, y - bob);
+    ctx.scale(dir, 1);
+    const s = size / 72;
+    ctx.scale(s, s);
+
+    // 옷 색 (무지개 애니메이션 지원)
+    let fillCol = outfit || '#2563eb';
+    if (fillCol === 'rainbow') {
+      const g = ctx.createLinearGradient(-18, -36, 18, 2);
+      const t = (performance.now() / 16) % 360;
+      g.addColorStop(0, `hsl(${t}, 90%, 60%)`);
+      g.addColorStop(0.5, `hsl(${(t + 120) % 360}, 90%, 60%)`);
+      g.addColorStop(1, `hsl(${(t + 240) % 360}, 90%, 60%)`);
+      fillCol = g;
+    }
+
+    // 몸통 (후드티)
+    ctx.fillStyle = fillCol;
+    ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 2.4;
+    ctx.beginPath(); ctx.roundRect(-16, -24, 32, 26, 10); ctx.fill(); ctx.stroke();
+    // 후드 끈
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.moveTo(-4, -20); ctx.lineTo(-4, -10); ctx.moveTo(4, -20); ctx.lineTo(4, -10); ctx.stroke();
+
+    const headCol = { duck: '#fef9c3', bear: '#d97706', rabbit: '#fff1f2', dog: '#fde68a', cat: '#ffedd5' }[animal] || '#fde68a';
+    ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 2.4;
+
+    // 귀
+    if (animal === 'bear') {
+      ctx.fillStyle = headCol;
+      ctx.beginPath(); ctx.arc(-13, -52, 7, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.arc(13, -52, 7, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    } else if (animal === 'rabbit') {
+      ctx.fillStyle = headCol;
+      ctx.beginPath(); ctx.ellipse(-9, -62, 5.5, 14, -0.15, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(9, -62, 5.5, 14, 0.15, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#fda4af';
+      ctx.beginPath(); ctx.ellipse(-9, -62, 2.6, 9, -0.15, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(9, -62, 2.6, 9, 0.15, 0, Math.PI * 2); ctx.fill();
+    } else if (animal === 'dog') {
+      ctx.fillStyle = '#92400e';
+      ctx.beginPath(); ctx.ellipse(-18, -38, 6, 12, 0.35, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(18, -38, 6, 12, -0.35, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    } else if (animal === 'cat') {
+      ctx.fillStyle = headCol;
+      ctx.beginPath(); ctx.moveTo(-16, -44); ctx.lineTo(-13, -60); ctx.lineTo(-3, -49); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(16, -44); ctx.lineTo(13, -60); ctx.lineTo(3, -49); ctx.closePath(); ctx.fill(); ctx.stroke();
+    }
+
+    // 머리
+    ctx.fillStyle = headCol;
+    ctx.beginPath(); ctx.arc(0, -38, 17, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+    // 눈
+    ctx.fillStyle = '#0f172a';
+    ctx.beginPath(); ctx.arc(-5, -40, 2.4, 0, Math.PI * 2); ctx.arc(7, -40, 2.4, 0, Math.PI * 2); ctx.fill();
+
+    // 코 / 부리 / 수염
+    if (animal === 'duck') {
+      ctx.fillStyle = '#f97316';
+      ctx.beginPath(); ctx.ellipse(4, -34, 8, 4.2, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    } else {
+      ctx.fillStyle = animal === 'rabbit' ? '#f43f5e' : '#1e293b';
+      ctx.beginPath(); ctx.arc(2, -35, 3, 0, Math.PI * 2); ctx.fill();
+      if (animal === 'cat') {
+        ctx.strokeStyle = '#64748b'; ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(-14, -36); ctx.lineTo(-7, -35); ctx.moveTo(-14, -32); ctx.lineTo(-7, -33);
+        ctx.moveTo(15, -36); ctx.lineTo(9, -35); ctx.moveTo(15, -32); ctx.lineTo(9, -33);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+
+  function drawItem(imgKey, x, y, size, bob = 0) {
+    if (imgKey === 'cupcake') drawCupcake(x, y, size, bob);
+    else if (imgKey.startsWith('milk_')) drawMilkBottle(x, y, size, imgKey, bob);
+    else drawSprite(imgs[imgKey], x, y, size, 1, bob);
+  }
+
+  function drawSprite(img, x, y, size, dir = 1, bob = 0) {
+    if (!img || !img.complete) return;
+    ctx.save(); ctx.translate(x, y - bob); ctx.scale(dir, 1);
+    ctx.drawImage(img, -size / 2, -size * 0.88, size, size);
+    ctx.restore();
+  }
+
+  function draw() {
+    ctx.clearRect(0, 0, W, H);
+    ctx.save(); ctx.translate(-cam.x, -cam.y);
+
+    // 🌾 맵 바깥 들판 (테두리 벽을 허물면 이쪽으로 걸어 나갈 수 있음)
+    ctx.fillStyle = '#1f3320';
+    ctx.fillRect(cam.x - 40, cam.y - MWALL_RISE - 90, W + 80, H + MWALL_RISE + 220);
+    ctx.font = '24px sans-serif'; ctx.textAlign = 'center';
+    for (let gy = Math.floor((cam.y - 96) / 96); gy <= Math.ceil((cam.y + H + 96) / 96); gy++) {
+      for (let gx = Math.floor((cam.x - 96) / 96); gx <= Math.ceil((cam.x + W + 96) / 96); gx++) {
+        const dx = gx * 96 + 30, dy = gy * 96 + 46;
+        if (dx >= -BTILE && dx <= WORLD_W + BTILE && dy >= -BTILE && dy <= WORLD_H + BTILE) continue;
+        if (((gx * 3 + gy * 5) % 4 + 4) % 4 !== 0) continue;
+        ctx.globalAlpha = 0.5;
+        ctx.fillText(((gx + gy) % 3 === 0) ? '🌲' : '🌾', dx, dy);
+        ctx.globalAlpha = 1;
+      }
+    }
+
+    const tile = 64;
+    ZONES.forEach((z) => {
+      if (z.berry && !z.img.startsWith('milk_') && z.img !== 'cupcake') {
+        ctx.fillStyle = '#5c3a21';
+        ctx.fillRect(z.x0, 0, z.x1 - z.x0, WORLD_H);
+        for (let y = 44; y < WORLD_H - 28; y += 72) {
+          ctx.fillStyle = '#7c4d2b';
+          ctx.beginPath(); ctx.roundRect(z.x0 + 10, y, z.x1 - z.x0 - 20, 48, 12); ctx.fill();
+          ctx.fillStyle = '#4a2e19';
+          ctx.fillRect(z.x0 + 18, y + 48, z.x1 - z.x0 - 36, 6);
+          ctx.fillStyle = z.bg1;
+          for (let fx = z.x0 + 28; fx < z.x1 - 28; fx += 44) {
+            ctx.beginPath(); ctx.arc(fx, y + 24, 9, 0, Math.PI * 2); ctx.fill();
+          }
+        }
+      } else if (z.berry && z.img.startsWith('milk_')) {
+        ctx.fillStyle = '#fef3c7';
+        ctx.fillRect(z.x0, 0, z.x1 - z.x0, WORLD_H);
+        ctx.fillStyle = 'rgba(255,255,255,0.45)';
+        ctx.fillRect(z.x0 + 8, 22, z.x1 - z.x0 - 16, WORLD_H - 44);
+        for (let y = 66; y < WORLD_H - 32; y += 96) {
+          ctx.fillStyle = '#d97706';
+          ctx.fillRect(z.x0 + 12, y + 48, z.x1 - z.x0 - 24, 14);
+          ctx.fillStyle = '#92400e';
+          ctx.fillRect(z.x0 + 12, y + 62, z.x1 - z.x0 - 24, 5);
+          ctx.fillStyle = z.bg1;
+          ctx.globalAlpha = 0.25;
+          ctx.fillRect(z.x0 + 16, y, z.x1 - z.x0 - 32, 48);
+          ctx.globalAlpha = 1;
+        }
+      } else {
+        for (let x = z.x0; x < z.x1; x += tile) {
+          const w = Math.min(tile, z.x1 - x);
+          for (let y = 0; y < WORLD_H; y += tile) {
+            ctx.fillStyle = (Math.floor(x / tile) + Math.floor(y / tile)) % 2 === 0 ? z.bg1 : z.bg2;
+            ctx.fillRect(x, y, w + 0.5, tile + 0.5);
+          }
+        }
+      }
+      if (z.safe && !z.home) {
+        ctx.strokeStyle = '#16a34a'; ctx.lineWidth = 5;
+        ctx.strokeRect(z.x0 + 4, 20, z.x1 - z.x0 - 8, WORLD_H - 40);
+        ctx.font = '40px sans-serif'; ctx.textAlign = 'center';
+        ctx.globalAlpha = 0.28; ctx.fillText('🛡️', (z.x0 + z.x1) / 2, WORLD_H / 2 + 12); ctx.globalAlpha = 1;
+      }
+      ctx.fillStyle = 'rgba(255,255,255,0.88)';
+      ctx.strokeStyle = 'rgba(0,0,0,0.65)'; ctx.lineWidth = 3;
+      ctx.font = 'bold 14px sans-serif'; ctx.textAlign = 'left';
+      const zLabel = z.inc ? `${z.name} (+${fmt(z.inc)}/초)` : z.name;
+      ctx.strokeText(zLabel, z.x0 + 14, 34); ctx.fillText(zLabel, z.x0 + 14, 34);
+    });
+
+    drawMapWalls('back');
+    ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 8;
+    ctx.beginPath(); ctx.moveTo(SAFE_X, 18); ctx.lineTo(SAFE_X, WORLD_H - 18); ctx.stroke();
+
+    // 기지 초록색 텔레포트 발판
+    const tBob = Math.sin(performance.now() / 280) * 4;
+    ctx.fillStyle = 'rgba(34, 197, 94, 0.35)';
+    ctx.beginPath(); ctx.arc(350, 350, 42 + tBob, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#22c55e'; ctx.strokeStyle = '#bbf7d0'; ctx.lineWidth = 3.5;
+    ctx.beginPath(); ctx.arc(350, 350, 32, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#15803d';
+    ctx.beginPath(); ctx.arc(350, 350, 16, 0, Math.PI * 2); ctx.fill();
+    ctx.font = 'bold 13px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillStyle = '#fef08a'; ctx.strokeStyle = 'rgba(0,0,0,0.7)'; ctx.lineWidth = 3;
+    ctx.strokeText('🌀 다리 결투장', 350, 305);
+    ctx.fillText('🌀 다리 결투장', 350, 305);
+
+    // 🏪 기지 딸기 상점
+    ctx.fillStyle = '#065f46'; ctx.strokeStyle = '#34d399'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.roundRect(62, 622, 116, 54, 12); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#ef4444';
+    for (let sx = 66; sx < 172; sx += 18) ctx.fillRect(sx, 622, 10, 10);
+    ctx.font = 'bold 13px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillStyle = '#fef08a'; ctx.fillText('🏪 딸기 상점', 120, 654);
+    ctx.font = 'bold 10px sans-serif'; ctx.fillStyle = '#a7f3d0';
+    ctx.fillText('가까이 오면 판매!', 120, 669);
+
+    // 기지 2층(위 8칸) / 1층(아래 8칸)
+    ctx.fillStyle = player.maxSlots > 8 ? 'rgba(217, 119, 6, 0.28)' : 'rgba(0, 0, 0, 0.14)';
+    ctx.strokeStyle = player.maxSlots > 8 ? '#f59e0b' : 'rgba(255,255,255,0.25)';
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.roundRect(22, 72, 376, 254, 12); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#fef3c7'; ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'left';
+    ctx.fillText(player.maxSlots > 8 ? '🏠 2층 (8칸)' : '🔒 2층 (9칸부터 해금)', 30, 88);
+
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
+    ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+    ctx.beginPath(); ctx.roundRect(22, 362, 376, 254, 12); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#fff';
+    ctx.fillText('🏡 1층 (8칸)', 30, 378);
+
+    for (let i = 0; i < player.maxSlots; i++) {
+      const is2F = i >= 8;
+      const idx = is2F ? (i - 8) : i;
+      const bx = 66 + (idx % 4) * 92;
+      const by = (is2F ? 120 : 410) + Math.floor(idx / 4) * 120;
+      ctx.fillStyle = 'rgba(255,255,255,0.45)';
+      ctx.beginPath(); ctx.ellipse(bx, by + 6, 22, 10, 0, 0, Math.PI * 2); ctx.fill();
+      if (player.base[i]) drawItem(player.base[i].img, bx, by, 42);
+    }
+
+    const drawables = [];
+    // 🪵 설치된 블럭 (앞쪽 행이 뒤를 덮도록 gy 순서로)
+    if (blocks.length) {
+      const vL = cam.x - BTILE, vR = cam.x + W + BTILE;
+      const vT = cam.y - BTILE * 2, vB = cam.y + H + BTILE;
+      blocks
+        .filter((b) => b.gx * BTILE >= vL && b.gx * BTILE <= vR && b.gy * BTILE >= vT && b.gy * BTILE <= vB)
+        .sort((a, b) => (a.gy - b.gy) || (a.gx - b.gx))
+        .forEach((b) => drawBlockCell(b.gx, b.gy, b.kind));
+    }
+    if (isAdmin && buildMode && !duel.active) {
+      drawBuildGhost(Math.floor(player.x / BTILE) + player.dir, Math.floor(player.y / BTILE));
+    }
+    spawns.forEach((s) => drawables.push({ kind: 'berry', y: s.y, x: s.x, data: s }));
+    guards.forEach((g) => drawables.push({ kind: 'guard', y: g.y, x: g.x, data: g }));
+    Object.values(others).forEach((o) => drawables.push({ kind: 'other', y: o.y, x: o.x, data: o }));
+    drawables.push({ kind: 'me', y: player.y, x: player.x });
+    drawables.sort((a, b) => a.y - b.y);
+
+    drawables.forEach((d) => {
+      if (d.kind === 'berry') {
+        const s = d.data;
+        if (s === nearTarget && !player.carrying) {
+          ctx.strokeStyle = '#ff4d6d'; ctx.lineWidth = 3.5;
+          ctx.beginPath(); ctx.ellipse(s.x, s.y + 4, 28, 13, 0, 0, Math.PI * 2); ctx.stroke();
+        }
+        ctx.fillStyle = 'rgba(0,0,0,0.22)';
+        ctx.beginPath(); ctx.ellipse(s.x, s.y + 4, 20, 8, 0, 0, Math.PI * 2); ctx.fill();
+        drawItem(s.berry.img, s.x, s.y, 48, Math.sin(performance.now() / 280 + s.x) * 3);
+      } else if (d.kind === 'guard') {
+        const g = d.data;
+        ctx.fillStyle = 'rgba(0,0,0,0.28)';
+        ctx.beginPath(); ctx.ellipse(g.x, g.y + 4, g.isBoss ? 34 : 26, 10, 0, 0, Math.PI * 2); ctx.fill();
+        drawSprite(imgs.guard, g.x, g.y, g.isBoss ? 96 : 74, g.dir, g.stun > 0 ? 0 : Math.abs(Math.sin(g.walk)) * 4);
+        ctx.font = 'bold 15px sans-serif'; ctx.textAlign = 'center';
+        const gState = g.stun > 0 ? `😵 ${Math.ceil(g.stun)}s` : (g.isBoss ? '👑 BOSS' : (g.awake ? '🚨' : '💤'));
+        ctx.fillText(gState, g.x, g.y - (g.isBoss ? 86 : 68));
+      } else if (d.kind === 'other') {
+        const o = d.data;
+        const oz = o.z || 0;
+        const osup = supportHeightAt(o.x, o.y);
+        ctx.fillStyle = 'rgba(0,0,0,0.25)';
+        ctx.beginPath(); ctx.ellipse(o.x, o.y + 4 - osup, Math.max(12, 24 - Math.max(0, oz - osup) * 0.15), 10, 0, 0, Math.PI * 2); ctx.fill();
+        if (o.fly) { drawWings(o.x, o.y - oz, 70, performance.now() / 1000 + (o.ts || 0) * 0.001); drawFlySparkles(o.x, o.y - oz, performance.now() / 1000); }
+        drawCustomChar(o.animal || 'bear', o.outfit || '#60a5fa', o.x, o.y - oz, 70, o.dir || 1, 0);
+        if (o.carrying) drawItem(o.carrying, o.x, o.y - 54 - oz, 42);
+        ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'center';
+        ctx.fillStyle = '#fde047'; ctx.strokeStyle = 'rgba(0,0,0,0.75)'; ctx.lineWidth = 3;
+        ctx.strokeText(o.nick, o.x, o.y - 72 - oz); ctx.fillText(o.nick, o.x, o.y - 72 - oz);
+        if (o.chatText && Date.now() - (o.chatTs || 0) < 4500) {
+          drawSpeechBubble(o.x, o.y - 96 - oz, o.chatText);
+        }
+      } else {
+        const bob = Math.abs(Math.sin(player.walk)) * 6;
+        const pz = player.z || 0;
+        if (player.swing > 0) {
+          ctx.strokeStyle = 'rgba(250, 204, 21, 0.85)'; ctx.lineWidth = 6;
+          ctx.beginPath(); ctx.arc(player.x, player.y - 24 - pz, 64, 0, Math.PI * 2); ctx.stroke();
+        }
+        ctx.fillStyle = 'rgba(0,0,0,0.28)';
+        ctx.beginPath(); ctx.ellipse(player.x, player.y + 4 - (player.groundZ || 0), Math.max(12, 24 - Math.max(0, pz - (player.groundZ || 0)) * 0.15), 10, 0, 0, Math.PI * 2); ctx.fill();
+        if (player.flying) { drawWings(player.x, player.y - pz, 72, performance.now() / 1000); drawFlySparkles(player.x, player.y - pz, performance.now() / 1000); }
+        drawCustomChar(myAnimal, myOutfit, player.x, player.y - pz, 72, player.dir, bob);
+        if (player.carrying) drawItem(player.carrying.img, player.x, player.y - 54 - bob - pz, 44);
+        ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'center';
+        ctx.fillStyle = '#4ade80'; ctx.strokeStyle = 'rgba(0,0,0,0.75)'; ctx.lineWidth = 3;
+        ctx.strokeText(myNick, player.x, player.y - 72 - bob - pz); ctx.fillText(myNick, player.x, player.y - 72 - bob - pz);
+        if (myChat.text && Date.now() - myChat.ts < 4500) {
+          drawSpeechBubble(player.x, player.y - 96 - bob - pz, myChat.text);
+        }
+        if (holdingSteal && stealProg > 0) {
+          ctx.strokeStyle = 'rgba(0,0,0,0.3)'; ctx.lineWidth = 6;
+          ctx.beginPath(); ctx.arc(player.x, player.y - 34, 34, 0, Math.PI * 2); ctx.stroke();
+          ctx.strokeStyle = '#ff4d6d'; ctx.lineWidth = 6;
+          ctx.beginPath();
+          ctx.arc(player.x, player.y - 34, 34, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, stealProg));
+          ctx.stroke();
+        }
+      }
+    });
+
+    drawMapWalls('front');
+
+    // 보스 공격 빨간색 조준선 / 타겟원
+    telegraphs.forEach((t) => {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(239, 68, 68, 0.88)';
+      ctx.fillStyle = 'rgba(239, 68, 68, 0.25)';
+      if (t.kind === 'rifle') {
+        ctx.lineWidth = 4; ctx.setLineDash([10, 6]);
+        ctx.beginPath(); ctx.moveTo(t.sx, t.sy); ctx.lineTo(t.tx, t.ty); ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.beginPath(); ctx.arc(t.tx, t.ty, 18, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      } else {
+        ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(t.tx, t.ty, 36, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(t.tx - 20, t.ty); ctx.lineTo(t.tx + 20, t.ty);
+        ctx.moveTo(t.tx, t.ty - 20); ctx.lineTo(t.tx, t.ty + 20); ctx.stroke();
+      }
+      ctx.restore();
+    });
+    bullets.forEach((b) => {
+      ctx.fillStyle = '#38bdf8'; ctx.beginPath(); ctx.arc(b.x, b.y, 8, 0, Math.PI * 2); ctx.fill();
+      ctx.font = '14px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('🍓', b.x, b.y + 5);
+    });
+    missiles.forEach((m) => {
+      ctx.fillStyle = 'rgba(239,68,68,0.45)'; ctx.beginPath(); ctx.arc(m.x, m.y, 14, 0, Math.PI * 2); ctx.fill();
+      ctx.font = '20px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('🍓', m.x, m.y + 7);
+    });
+
+    sparks.forEach((s) => {
+      ctx.globalAlpha = Math.max(0, s.life * 2); ctx.fillStyle = s.color;
+      ctx.beginPath(); ctx.arc(s.x, s.y, 4, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1;
+    });
+    floats.forEach((f) => {
+      ctx.globalAlpha = Math.max(0, f.life); ctx.fillStyle = f.color;
+      ctx.strokeStyle = 'rgba(0,0,0,0.65)'; ctx.lineWidth = 3;
+      ctx.font = 'bold 16px sans-serif'; ctx.textAlign = 'center';
+      ctx.strokeText(f.text, f.x, f.y); ctx.fillText(f.text, f.x, f.y); ctx.globalAlpha = 1;
+    });
+    ctx.restore();
+  }
+
+  function loadMqtt() {
+    if (window.mqtt) return Promise.resolve(window.mqtt);
+    return new Promise((resolve, reject) => {
+      const s = document.createElement('script');
+      s.src = 'https://cdnjs.cloudflare.com/ajax/libs/mqtt/5.10.1/mqtt.min.js';
+      s.onload = () => resolve(window.mqtt);
+      s.onerror = reject;
+      document.head.appendChild(s);
+    });
+  }
+
+  function startGame() {
+    if (running) return;
+    modal.classList.add('hidden');
+    resize(); initLocalWorld();
+    running = true; lastTs = 0; requestAnimationFrame(step);
+  }
+
+  let friends = JSON.parse(localStorage.getItem('ns_friends') || '[]');
+  let friendRooms = {};
+
+  function saveFriends() { localStorage.setItem('ns_friends', JSON.stringify(friends)); }
+  function renderFriends() {
+    friendListEl.innerHTML = '';
+    if (friends.length === 0) {
+      friendListEl.innerHTML = '<div style="font-size:12px;color:#94a3b8;">아직 추가한 친구가 없어요. 닉네임으로 추가해 보세요!</div>';
+      return;
+    }
+    const now = Date.now();
+    friends.forEach((fn) => {
+      const info = friendRooms[fn];
+      const online = info && (now - info.ts < 8000);
+      const row = document.createElement('div');
+      row.style.cssText = 'display:flex;align-items:center;justify-content:space-between;background:rgba(255,255,255,0.08);padding:7px 10px;border-radius:10px;font-size:13px;';
+      const roomLabel = online ? (info.room === 'public-plaza' ? '🌐공개광장' : info.room) : '오프라인';
+      row.innerHTML = `<span><b>${fn}</b> <small style="color:${online ? '#4ade80' : '#94a3b8'}">(${roomLabel})</small></span>`;
+      const btns = document.createElement('div');
+      btns.style.cssText = 'display:flex;gap:6px;';
+      if (online && info.room !== roomCode) {
+        const go = document.createElement('button');
+        go.className = 'up-btn'; go.textContent = '🚀 합류';
+        go.onclick = () => switchRoom(info.room);
+        btns.appendChild(go);
+      }
+      const del = document.createElement('button');
+      del.className = 'icon-btn'; del.textContent = '삭제';
+      del.onclick = () => { friends = friends.filter((x) => x !== fn); saveFriends(); renderFriends(); };
+      btns.appendChild(del);
+      row.appendChild(btns);
+      friendListEl.appendChild(row);
+    });
+  }
+
+  function switchRoom(targetRoom) {
+    if (!client || !client.connected) return;
+    client.unsubscribe(`nonsan-sb/${roomCode}/pos/+`);
+    client.unsubscribe(`nonsan-sb/${roomCode}/hit/${myId}`);
+    client.unsubscribe(`nonsan-sb/${roomCode}/gun`);
+    client.unsubscribe(`nonsan-sb/${roomCode}/gift`);
+    client.unsubscribe(`nonsan-sb/${roomCode}/chat`);
+    client.unsubscribe(`nonsan-sb/${roomCode}/blocks`);
+    roomCode = targetRoom;
+    loadBlocks();
+    loadWalls();
+    others = {};
+    client.subscribe(`nonsan-sb/${roomCode}/pos/+`);
+    client.subscribe(`nonsan-sb/${roomCode}/hit/${myId}`);
+    client.subscribe(`nonsan-sb/${roomCode}/gun`);
+    client.subscribe(`nonsan-sb/${roomCode}/gift`);
+    client.subscribe(`nonsan-sb/${roomCode}/duel/+`);
+    client.subscribe(`nonsan-sb/${roomCode}/chat`);
+    client.subscribe(`nonsan-sb/${roomCode}/blocks`);
+    setTimeout(() => publishBlocks({ type: 'req' }), 900);
+    friendModal.classList.add('hidden');
+    addFloat(player.x, player.y - 45, `🚀 ${roomCode === 'public-plaza' ? '공개 광장' : roomCode} 합류!`, '#4ade80');
+    updateUI();
+  }
+
+    function startDuel(oppName = null) {
+    if (!running || duel.active) return;
+    duel.savedX = player.x; duel.savedY = player.y;
+    duel.active = true; duel.winner = null; duel.endTimer = 0;
+    duel.myHp = 3; duel.oppHp = 3; duel.myCd = 0; duel.oppCd = 0; duel.bullets = [];
+    duel.myTeam = oppName ? 'green' : 'yellow';
+    duel.oppY = H * 0.5;
+    const otherNicks = Object.values(others).map((o) => o.nick).filter(Boolean);
+    duel.oppNick = oppName || (otherNicks.length > 0 ? otherNicks[0] : '도전자');
+    duelBtn.style.display = 'none';
+    exitDuelBtn.style.display = 'inline-block';
+    player.x = 140; player.y = H * 0.5; player.dir = 1;
+    if (client && client.connected && !oppName) {
+      client.publish(`nonsan-sb/${roomCode}/duel/req`, JSON.stringify({ from: myNick }));
+    }
+    addFloat(W * 0.5, H * 0.32, `🌉 💛노랑팀 vs 💚초록팀 결투 시작!`, '#fde047');
+  }
+  function renderBag() {
+    bagContentEl.innerHTML = '';
+    const mkRow = (title, btnText, btnColor, fn) => {
+      const row = document.createElement('div');
+      row.style.cssText = 'display:flex;align-items:center;justify-content:space-between;background:rgba(255,255,255,0.1);padding:7px 10px;border-radius:10px;font-size:12px;gap:6px;';
+      const sp = document.createElement('span'); sp.textContent = title;
+      const b = document.createElement('button');
+      b.textContent = btnText;
+      b.style.cssText = `border:none;border-radius:8px;padding:5px 8px;background:${btnColor};color:#fff;font-weight:700;font-size:11px;cursor:pointer;`;
+      b.onclick = fn;
+      row.append(sp, b);
+      return row;
+    };
+    const h1 = document.createElement('div');
+    h1.style.cssText = 'font-size:12px;font-weight:800;color:#fde047;text-align:left;';
+    h1.textContent = `🏡 기지 (${player.base.length}/${player.maxSlots})`;
+    bagContentEl.appendChild(h1);
+    if (player.base.length === 0) {
+      const e = document.createElement('div'); e.style.cssText = 'font-size:11px;color:#cbd5e1;'; e.textContent = '기지가 비어 있어요.';
+      bagContentEl.appendChild(e);
+    } else {
+      player.base.forEach((it, idx) => {
+        bagContentEl.appendChild(mkRow(`${it.name} (+${fmt(it.inc)}/초)`, '🎒 가방으로', '#d97706', () => {
+          const moved = player.base.splice(idx, 1)[0];
+          player.bag.push(moved);
+          updateUI(); renderBag();
+        }));
+      });
+    }
+
+    const h2 = document.createElement('div');
+    h2.style.cssText = 'font-size:12px;font-weight:800;color:#93c5fd;text-align:left;margin-top:6px;';
+    h2.textContent = `🎒 내 가방 (${player.bag.length}개)`;
+    bagContentEl.appendChild(h2);
+    if (player.bag.length === 0) {
+      const e = document.createElement('div'); e.style.cssText = 'font-size:11px;color:#cbd5e1;'; e.textContent = '가방이 비어 있어요.';
+      bagContentEl.appendChild(e);
+    } else {
+      const targets = [...new Set([...Object.values(others).map((o) => o.nick).filter(Boolean), ...friends])].filter((n) => n !== myNick);
+      player.bag.forEach((it, idx) => {
+        const row = document.createElement('div');
+        row.style.cssText = 'display:flex;align-items:center;justify-content:space-between;background:rgba(255,255,255,0.1);padding:7px 10px;border-radius:10px;font-size:12px;gap:4px;flex-wrap:wrap;';
+        const sp = document.createElement('span'); sp.textContent = `${it.name} (+${fmt(it.inc)}/초)`;
+        const btns = document.createElement('div'); btns.style.cssText = 'display:flex;gap:4px;';
+        const toBase = document.createElement('button');
+        toBase.textContent = '🏡 기지로';
+        toBase.style.cssText = 'border:none;border-radius:8px;padding:5px 7px;background:#059669;color:#fff;font-weight:700;font-size:11px;cursor:pointer;';
+        toBase.onclick = () => {
+          if (player.base.length >= player.maxSlots) { addFloat(player.x, player.y - 45, '🏡 기지가 꽉 찼어요!', '#fde047'); return; }
+          player.base.push(player.bag.splice(idx, 1)[0]);
+          updateUI(); renderBag();
+        };
+        btns.appendChild(toBase);
+        if (targets.length > 0) {
+          targets.slice(0, 3).forEach((tn) => {
+            const gb = document.createElement('button');
+            gb.textContent = `🎁 ${tn}`;
+            gb.style.cssText = 'border:none;border-radius:8px;padding:5px 7px;background:#e11d48;color:#fff;font-weight:700;font-size:11px;cursor:pointer;';
+            gb.onclick = () => {
+              const giftItem = player.bag.splice(idx, 1)[0];
+              if (client && client.connected) {
+                client.publish(`nonsan-sb/${roomCode}/gift`, JSON.stringify({ to: tn, from: myNick, item: giftItem }));
+              }
+              addFloat(player.x, player.y - 50, `🎁 ${tn}님에게 [${giftItem.name}] 전달!`, '#fde047');
+              updateUI(); renderBag();
+            };
+            btns.appendChild(gb);
+          });
+        } else {
+          const noF = document.createElement('span');
+          noF.style.cssText = 'font-size:10px;color:#94a3b8;align-self:center;';
+          noF.textContent = '(친구/접속자 없음)';
+          btns.appendChild(noF);
+        }
+        row.append(sp, btns);
+        bagContentEl.appendChild(row);
+      });
+    }
+  }
+  function renderCustom() {
+    spdValEl.textContent = `Lv.${player.activeSpdLv} / 최대 ${player.spdLv}`;
+    animalPickEl.innerHTML = '';
+    ANIMALS.forEach((a) => {
+      const b = document.createElement('button');
+      b.className = 'char-opt' + (myAnimal === a.id ? ' sel' : '');
+      b.style.cssText = 'padding:6px 10px;font-size:12px;';
+      b.textContent = a.label;
+      b.onclick = () => { myAnimal = a.id; saveOnline(); renderCustom(); };
+      animalPickEl.appendChild(b);
+    });
+    colorPickEl.innerHTML = '';
+    OUTFIT_COLORS.forEach((c) => {
+      const b = document.createElement('button');
+      const isSel = myOutfit === c.val;
+      b.style.cssText = `border:2px solid ${isSel ? '#fde047' : 'rgba(255,255,255,0.25)'};border-radius:10px;padding:4px 8px;font-size:11px;font-weight:700;cursor:pointer;color:${c.val === '#f8fafc' || c.val === '#facc15' || c.val === '#fbcfe8' || c.val === '#a3e635' || c.val === '#7dd3fc' ? '#0f172a' : '#fff'};background:${c.val === 'rainbow' ? 'linear-gradient(90deg,#ef4444,#facc15,#22c55e,#3b82f6,#a855f7)' : c.val};`;
+      b.textContent = c.name;
+      b.onclick = () => { myOutfit = c.val; saveOnline(); renderCustom(); };
+      colorPickEl.appendChild(b);
+    });
+  }
+  spdDownBtn.onclick = () => {
+    player.activeSpdLv = Math.max(1, (player.activeSpdLv || 1) - 1);
+    saveOnline(); updateUI(); renderCustom();
+  };
+  spdUpBtn.onclick = () => {
+    player.activeSpdLv = Math.min(player.spdLv, (player.activeSpdLv || 1) + 1);
+    saveOnline(); updateUI(); renderCustom();
+  };
+  customBtn.onclick = () => { renderCustom(); customModal.classList.remove('hidden'); };
+  closeCustomBtn.onclick = () => customModal.classList.add('hidden');
+
+  bagBtn.onclick = () => { renderBag(); bagModal.classList.remove('hidden'); };
+  closeBagBtn.onclick = () => bagModal.classList.add('hidden');
+
+  function renderShop() {
+    shopContentEl.innerHTML = '';
+    if (player.bag.length === 0) {
+      const e = document.createElement('div');
+      e.style.cssText = 'font-size:12px;color:#cbd5e1;padding:12px;';
+      e.textContent = '가방에 팔 아이템이 없어요! 🎒가방에서 기지 아이템을 꺼내 오세요.';
+      shopContentEl.appendChild(e);
+      return;
+    }
+    player.bag.forEach((it, idx) => {
+      const price = Math.max(50, it.inc * 20);
+      const row = document.createElement('div');
+      row.style.cssText = 'display:flex;align-items:center;justify-content:space-between;background:rgba(255,255,255,0.1);padding:7px 10px;border-radius:10px;font-size:12px;';
+      const sp = document.createElement('span'); sp.textContent = `${it.name} · ${fmt(price)}원`;
+      const sb = document.createElement('button');
+      sb.textContent = '💰 팔기';
+      sb.style.cssText = 'border:none;border-radius:8px;padding:5px 10px;background:#f59e0b;color:#fff;font-weight:700;font-size:11px;cursor:pointer;';
+      sb.onclick = () => {
+        player.bag.splice(idx, 1);
+        player.money += price;
+        addFloat(player.x, player.y - 45, `💰 +${fmt(price)}원 판매 완료!`, '#fde047');
+        updateUI(); renderShop();
+      };
+      row.append(sp, sb);
+      shopContentEl.appendChild(row);
+    });
+  }
+  shopBtn.onclick = () => { renderShop(); shopModal.classList.remove('hidden'); };
+  closeShopBtn.onclick = () => shopModal.classList.add('hidden');
+  sellAllBtn.onclick = () => {
+    if (player.bag.length === 0) return;
+    let total = 0;
+    player.bag.forEach((it) => { total += Math.max(50, it.inc * 20); });
+    player.bag = [];
+    player.money += total;
+    addFloat(player.x, player.y - 45, `💰 전부 팔아서 +${fmt(total)}원!`, '#fde047');
+    updateUI(); renderShop();
+  };
+
+  let chatLogs = [];
+  let myChat = { text: '', ts: 0 };
+  function drawSpeechBubble(x, y, text) {
+    ctx.save();
+    ctx.font = 'bold 12px sans-serif';
+    const w = Math.min(200, ctx.measureText(text).width + 18);
+    ctx.fillStyle = 'rgba(255,255,255,0.94)';
+    ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 2;
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(x - w / 2, y - 22, w, 24, 10);
+    else ctx.rect(x - w / 2, y - 22, w, 24);
+    ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#0f172a'; ctx.textAlign = 'center';
+    ctx.fillText(text, x, y - 6, 184);
+    ctx.restore();
+  }
+  function pushChat(nick, text, pid) {
+    chatLogs.push({ nick, text, ts: Date.now() });
+    if (chatLogs.length > 4) chatLogs = chatLogs.slice(-4);
+    chatFeedEl.innerHTML = chatLogs.map((c) =>
+      `<div style="background:rgba(15,23,42,0.72);color:#fff;padding:3px 7px;border-radius:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"><b style="color:#fde047;">${c.nick.replace(/</g,'&lt;')}</b>: ${c.text.replace(/</g,'&lt;')}</div>`
+    ).join('');
+    if (pid === myId) { myChat = { text, ts: Date.now() }; }
+    else if (pid && others[pid]) { others[pid].chatText = text; others[pid].chatTs = Date.now(); }
+  }
+  function sendChatMsg() {
+    const t = (chatInp.value || '').trim();
+    if (!t) return;
+    chatInp.value = '';
+    chatBar.classList.add('hidden');
+    const adminCmd = t.match(/^\/admin\s*(.*)$/i);
+    if (adminCmd) {
+      if (adminCmd[1].trim() === ADMIN_CODE) {
+        setAdmin(true);
+        pushChat('🔑', '제작자 모드 ON! 🪵 블럭 · 🧱 벽 · 🪽 날기 버튼이 생겼어요.', 'sys');
+      } else {
+        pushChat('🔑', '코드가 맞지 않아요. /admin aipooh 로 다시 시도하세요.', 'sys');
+      }
+      return;
+    }
+    if (client && client.connected) {
+      client.publish(`nonsan-sb/${roomCode}/chat`, JSON.stringify({ id: myId, nick: myNick, text: t, ts: Date.now() }));
+    } else {
+      pushChat(myNick, t, myId);
+    }
+  }
+  let chatOpen = true;
+  function setChatOpen(open) {
+    chatOpen = open;
+    chatFeedEl.style.display = chatOpen ? 'flex' : 'none';
+    chatToggleBtn.textContent = chatOpen ? '💬 채팅 접기 ▲' : '💬 채팅 펴기 ▼';
+    if (!chatOpen) chatBar.classList.add('hidden');
+  }
+  chatToggleBtn.onclick = () => setChatOpen(!chatOpen);
+  chatBtn.onclick = () => {
+    if (!chatOpen) setChatOpen(true);
+    chatBar.classList.toggle('hidden');
+    if (!chatBar.classList.contains('hidden')) setTimeout(() => chatInp.focus(), 50);
+  };
+  function doJump() {
+    if (!running || duel.active || player.stun > 0) return;
+    if (player.flying) return;
+    const sup = supportHeightAt(player.x, player.y);
+    if (player.z <= sup + 1.5) { player.vz = 340; player.z = Math.max(player.z, sup); }
+  }
+  jumpBtn.addEventListener('pointerdown', (e) => { e.stopPropagation(); doJump(); });
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'Space' && document.activeElement !== chatInp && document.activeElement !== nickInp && document.activeElement !== lifeInp && document.activeElement !== friendInp) {
+      e.preventDefault(); doJump();
+    }
+  });
+  chatCloseBtn.onclick = () => chatBar.classList.add('hidden');
+  chatSendBtn.onclick = sendChatMsg;
+  chatInp.addEventListener('keydown', (e) => { if (e.key === 'Enter') sendChatMsg(); });
+
+  duelBtn.onclick = () => startDuel();
+  exitDuelBtn.onclick = exitDuel;
+
+  friendBtn.onclick = () => { renderFriends(); friendModal.classList.remove('hidden'); };
+  closeFriendBtn.onclick = () => friendModal.classList.add('hidden');
+  addFriendBtn.onclick = () => {
+    const fn = (friendInp.value || '').trim();
+    if (!fn) return;
+    if (!friends.includes(fn)) {
+      friends.push(fn); saveFriends();
+    }
+    if (client && client.connected) client.subscribe(`nonsan-sb/presence/${encodeURIComponent(fn)}`);
+    const hitRoom = Object.values(others).find((o) => o.lifetimeId === fn || o.nick === fn);
+    if (hitRoom) {
+      friendRooms[fn] = { room: roomCode, ts: Date.now() };
+      friendSearchRes.textContent = `🟢 '${fn}'님 현재 같은 방 접속 중! 친구 목록에 추가했어요.`;
+    } else if (friendRooms[fn] && Date.now() - friendRooms[fn].ts < 12000) {
+      friendSearchRes.textContent = `🟢 '${fn}'님 온라인(${friendRooms[fn].room})! 친구 목록에 추가했어요.`;
+    } else {
+      friendSearchRes.textContent = `🔍 '${fn}'님 검색·추가 완료! 접속 중이면 바로 합류 버튼이 떠요.`;
+    }
+    friendInp.value = '';
+    renderFriends();
+  };
+
+  joinBtn.onclick = async () => {
+    myNick = (nickInp.value || '플레이어').trim();
+    localStorage.setItem('ns_nick', myNick);
+    roomCode = roomType === 'public'
+      ? 'public-plaza'
+      : ((roomInp.value || 'nonsan1').trim().replace(/[^a-zA-Z0-9_-]/g, '') || 'nonsan1');
+    errEl.textContent = '실시간 서버 연결 중...';
+    try { await loadMqtt(); } catch { errEl.textContent = '네트워크 확인 후 다시 눌러 주세요.'; return; }
+
+    client = window.mqtt.connect('wss://broker.emqx.io:8084/mqtt', { clientId: 'ns_' + myId });
+    const fallbackTimer = setTimeout(startGame, 2500);
+    client.on('connect', () => {
+      clearTimeout(fallbackTimer);
+      client.subscribe(`nonsan-sb/${roomCode}/pos/+`);
+      client.subscribe(`nonsan-sb/${roomCode}/hit/${myId}`);
+      client.subscribe(`nonsan-sb/${roomCode}/gun`);
+      client.subscribe(`nonsan-sb/${roomCode}/gift`);
+      client.subscribe(`nonsan-sb/${roomCode}/duel/+`);
+      client.subscribe(`nonsan-sb/${roomCode}/chat`);
+      client.subscribe(`nonsan-sb/${roomCode}/blocks`);
+      loadBlocks();
+      loadWalls();
+      setTimeout(() => publishBlocks({ type: 'req' }), 900);
+      friends.forEach((fn) => client.subscribe(`nonsan-sb/presence/${encodeURIComponent(fn)}`));
+      startGame();
+    });
+    client.on('message', (topic, msg) => {
+      try {
+        const data = JSON.parse(msg.toString());
+        if (topic.includes('/presence/')) {
+          const pKey = data.key || data.nick;
+          friendRooms[pKey] = { room: data.room, nick: data.nick, ts: Date.now() };
+          if (!friendModal.classList.contains('hidden')) renderFriends();
+        } else if (topic.includes('/pos/')) {
+          const pid = topic.split('/').pop();
+          if (pid !== myId) others[pid] = { ...data, ts: Date.now() };
+        } else if (topic.includes('/gun')) {
+          if (data.winnerId === myId) {
+            player.pistolTime = 60.0; player.pistolCd = 0;
+            addSparks(player.x, player.y, '#60a5fa');
+            addFloat(player.x, player.y - 50, '🔫 1시간 랜덤 딸기 권총 당첨! (1분)', '#60a5fa');
+          } else if (data.winnerNick) {
+            addFloat(player.x, player.y - 60, `🔫 ${data.winnerNick}님에게 딸기 권총 지급! (1분)`, '#93c5fd');
+          }
+                } else if (topic.includes('/chat')) {
+          if (data.text) pushChat(data.nick || '플레이어', data.text, data.id);
+        } else if (topic.includes('/blocks')) {
+          applyBlockMsg(data);
+        } else if (topic.includes('/gift')) {
+          if (data.to === myNick && data.item) {
+            player.bag.push(data.item);
+            addFloat(player.x, player.y - 55, `🎁 ${data.from}님이 [${data.item.name}] 선물!`, '#4ade80');
+            updateUI();
+          }
+        } else if (topic.includes('/duel/req')) {
+          if (data.from !== myNick && !duel.active) {
+            startDuel(data.from);
+          }
+        } else if (topic.includes('/duel/pos')) {
+          if (data.from !== myNick && duel.active) {
+            duel.oppY = data.y;
+          }
+        } else if (topic.includes('/duel/shot')) {
+          if (data.from !== myNick && duel.active) {
+            duel.bullets.push({ x: W - 140, y: data.y - 24, vx: -520, vy: 0, fromMe: false });
+          }
+        } else if (topic.includes('/duel/loot')) {
+          if (data.to === myNick && data.item) {
+            if (player.base.length < player.maxSlots) player.base.push(data.item);
+            else {
+              player.base.sort((a, b) => a.inc - b.inc);
+              if (data.item.inc > player.base[0].inc) player.base[0] = data.item;
+            }
+            addFloat(player.x, player.y - 50, `🎁 쟁탈 성공! [${data.item.name}] 기지에 추가!`, '#4ade80');
+          }
+        } else if (topic.includes('/hit/')) {
+          if (!player.flying && !isSafeZone(player.x)) {
+            player.stun = 2.0;
+            if (player.carrying) {
+              spawns.push({ zoneIdx: 1, x: player.x, y: player.y, berry: player.carrying });
+              player.carrying = null;
+            }
+            addFloat(player.x, player.y - 45, `🏏 ${data.by}에게 맞았다!`, '#fde047');
+          }
+        }
+      } catch {}
+    });
+    client.on('error', () => { errEl.textContent = '연결 재시도 중...'; });
+  };
+})();
+</script>
+</body>
+</html>
