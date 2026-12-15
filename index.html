@@ -65,7 +65,7 @@
     background: linear-gradient(135deg, #34d399, #059669); border: 2.5px solid #fff;
     position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); pointer-events: none;
   }
-  .right-btns { display: flex; align-items: flex-end; gap: 12px; }
+  .right-btns { display: flex; align-items: flex-end; justify-content: flex-end; flex-wrap: wrap; gap: 12px; max-width: 260px; }
   .bat-btn {
     pointer-events: auto; width: 64px; height: 64px; border-radius: 50%;
     border: 3px solid #fff; background: linear-gradient(135deg, #f59e0b, #dc2626);
@@ -94,10 +94,11 @@
     border: 3px solid #fff; background: linear-gradient(135deg, #b45309, #78350f);
     color: #fff; font-weight: 800; font-size: 11px;
     display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer;
+    touch-action: manipulation;
   }
   .build-btn.on { background: linear-gradient(135deg, #22c55e, #15803d); box-shadow: 0 0 0 4px rgba(74,222,128,0.5); }
   .build-bar {
-    position: absolute; left: 50%; transform: translateX(-50%); bottom: 116px; z-index: 22;
+    position: absolute; left: 50%; transform: translateX(-50%); bottom: 180px; z-index: 22;
     display: none; gap: 6px; align-items: center;
     background: rgba(15,23,42,0.93); border: 1.5px solid rgba(255,255,255,0.3); border-radius: 14px;
     padding: 7px 9px; max-width: 94vw; overflow-x: auto;
@@ -106,10 +107,22 @@
   .bk {
     border: 2px solid rgba(255,255,255,0.25); border-radius: 10px; padding: 6px 9px;
     background: rgba(255,255,255,0.1); color: #fff; font-size: 11px; font-weight: 800;
-    white-space: nowrap; cursor: pointer;
+    white-space: nowrap; cursor: pointer; touch-action: manipulation;
   }
   .bk.sel { border-color: #4ade80; background: rgba(74,222,128,0.3); }
   .bk.danger { background: rgba(239,68,68,0.28); border-color: rgba(239,68,68,0.65); }
+
+  /* 폰 가로/좁은 화면 — 오른쪽 버튼 2줄 + 컴팩트 크기로 짤림·겹침 방지 */
+  @media (max-width: 800px), (max-height: 500px) {
+    .hud-btns { left: 12px; right: 12px; bottom: 12px; }
+    .joy-pad { width: 82px; height: 82px; }
+    .joy-knob { width: 36px; height: 36px; }
+    .right-btns { gap: 6px; max-width: 200px; }
+    .bat-btn, .gun-btn, .build-btn { width: 54px; height: 54px; font-size: 10px; border-width: 2.5px; }
+    .steal-btn { width: 66px; height: 66px; font-size: 11px; border-width: 2.5px; }
+    .build-bar { bottom: 150px; padding: 6px 7px; gap: 5px; }
+    .bk { padding: 5px 7px; font-size: 10px; }
+  }
 
   .modal {
     position: absolute; inset: 0; background: rgba(14, 18, 22, 0.90);
@@ -1008,28 +1021,32 @@
     ctx.restore();
   }
 
-  // ── 버튼 연결 ──
-  buildBtn.onclick = () => { if (!isAdmin) return; setBuildMode(!buildMode); };
-  flyBtn.onclick = () => { if (!isAdmin) return; setFlying(!player.flying); };
-  buildCloseBtn.onclick = () => setBuildMode(false);
-  buildQuickBtn.onclick = () => quickPlace();
-  buildClearBtn.onclick = () => {
+  // ── 버튼 연결 (모바일 터치 즉시 반응: pointerdown) ──
+  function onTap(el, fn) {
+    if (!el) return;
+    el.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); fn(e); });
+  }
+  onTap(buildBtn, () => { if (!isAdmin) return; setBuildMode(!buildMode); });
+  onTap(flyBtn, () => { if (!isAdmin) return; setFlying(!player.flying); });
+  onTap(buildCloseBtn, () => setBuildMode(false));
+  onTap(buildQuickBtn, () => quickPlace());
+  onTap(buildClearBtn, () => {
     if (!blocks.length) { addFloat(player.x, player.y - 50, '지울 블럭이 없어요', '#fde047'); return; }
     clearAllBlocks();
     addFloat(player.x, player.y - 50, '❌ 블럭 전체 삭제!', '#fca5a5');
-  };
-  buildWallRestoreBtn.onclick = () => {
+  });
+  onTap(buildWallRestoreBtn, () => {
     const n = restoreMapWalls();
     if (n) addFloat(player.x, player.y - 50, `🔄 기본 맵 벽 ${n}칸 복구!`, '#86efac');
     else addFloat(player.x, player.y - 50, '복구할 벽이 없어요', '#fde047');
-  };
+  });
   document.querySelectorAll('#buildBar .bk[data-kind]').forEach((b) => {
-    b.onclick = () => {
+    onTap(b, () => {
       buildKind = b.dataset.kind;
       document.querySelectorAll('#buildBar .bk[data-kind]').forEach((x) => x.classList.toggle('sel', x === b));
-    };
+    });
   });
-  adminCodeBtn.onclick = askAdminCode;
+  adminCodeBtn.addEventListener('pointerdown', (e) => { e.stopPropagation(); askAdminCode(); });
   adminOkBtn.onclick = tryAdminCode;
   adminCancelBtn.onclick = () => adminModal.classList.add('hidden');
   adminCodeInp.addEventListener('keydown', (e) => { if (e.key === 'Enter') tryAdminCode(); });
@@ -1042,6 +1059,16 @@
   loadBlocks();
   loadWalls();
   applyAdminUI();
+
+  // ── ?maker=1 링크면 코드 입력 없이 자동 제작자 모드 ──
+  (function autoMakerFromUrl() {
+    let params;
+    try { params = new URLSearchParams(location.search); } catch (e) { return; }
+    const mk = ((params.get('maker') || params.get('admin') || '') + '').toLowerCase();
+    if (!(mk === '1' || mk === 'true' || mk === 'yes' || mk === 'on')) return;
+    if (isAdmin) { loadBlocks(); loadWalls(); applyAdminUI(); return; }
+    setAdmin(true);
+  })();
 
   function upCost() { return Math.floor(50 * Math.pow(1.65, player.spdLv - 1)); }
   function baseUpCost() { return Math.floor(250 * Math.pow(1.85, player.maxSlots - 6)); }
