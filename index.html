@@ -601,6 +601,9 @@
 
   // ── 기본 맵 벽(테두리 담장) — 🗑️ 지우개로 48px 칸 단위로 허물 수 있음 ──
   const MW_OUT = 240;        // 벽을 허물고 나갈 수 있는 맵 바깥 여유 폭
+  // ⬜ 기지 뒤쪽(왼쪽 바깥) 하얀색 자유 건축 땅 — x = -WHITE_W ~ 0
+  const WHITE_W = 720;                           // 하얀 땅 폭(px) = 48px 칸 15칸
+  const BGX_MIN = -Math.ceil(WHITE_W / BTILE);    // 블럭을 놓을 수 있는 가장 왼쪽 칸(-15)
   const MWALL_RISE = 46;     // 테두리 벽을 그릴 때 솟는 높이
   const GW = Math.ceil(WORLD_W / BTILE), GH = Math.ceil(WORLD_H / BTILE);
   let removedWalls = new Set();
@@ -617,7 +620,7 @@
     let arr = [];
     try { arr = JSON.parse(localStorage.getItem(blocksKey()) || '[]'); } catch { arr = []; }
     blocks = (Array.isArray(arr) ? arr : [])
-      .filter((b) => b && BLOCK_KINDS[b.kind] && b.gx >= 0 && b.gy >= 0 && b.gx * BTILE < WORLD_W && b.gy * BTILE < WORLD_H)
+      .filter((b) => b && BLOCK_KINDS[b.kind] && b.gx >= BGX_MIN && b.gy >= 0 && b.gx * BTILE < WORLD_W && b.gy * BTILE < WORLD_H)
       .map((b) => {
         const stack = cellStack(b);
         return { gx: b.gx | 0, gy: b.gy | 0, kind: stack.length ? stack[stack.length - 1] : b.kind, stack };
@@ -643,7 +646,7 @@
   }
   function placeBlock(gx, gy, kind, broadcast = true) {
     if (!BLOCK_KINDS[kind]) return false;
-    if (gx < 0 || gy < 0 || gx * BTILE >= WORLD_W || gy * BTILE >= WORLD_H) return false;
+    if (gx < BGX_MIN || gy < 0 || gx * BTILE >= WORLD_W || gy * BTILE >= WORLD_H) return false;
     const ex = blockAt(gx, gy);
     let stack;
     if (ex) {
@@ -687,7 +690,7 @@
   // 네트워크로 받은 칸 상태를 그대로 반영(층 배열 전체를 덮어씀)
   function setCellFromNet(gx, gy, kind, stack) {
     if (!Number.isFinite(gx) || !Number.isFinite(gy)) return;
-    if (gx < 0 || gy < 0 || gx * BTILE >= WORLD_W || gy * BTILE >= WORLD_H) return;
+    if (gx < BGX_MIN || gy < 0 || gx * BTILE >= WORLD_W || gy * BTILE >= WORLD_H) return;
     let list = (Array.isArray(stack) && stack.length ? stack : [kind]).filter((k) => BLOCK_KINDS[k]).slice(0, MAX_STACK);
     if (!list.length) { clearCellAt(gx, gy); return; }
     const ex = blockAt(gx, gy);
@@ -759,7 +762,7 @@
       data.list.forEach((r) => {
         if (!Array.isArray(r) || r.length < 3) return;
         const gx = r[0] | 0, gy = r[1] | 0;
-        if (gx < 0 || gy < 0 || gx * BTILE >= WORLD_W || gy * BTILE >= WORLD_H) return;
+        if (gx < BGX_MIN || gy < 0 || gx * BTILE >= WORLD_W || gy * BTILE >= WORLD_H) return;
         const list = (Array.isArray(r[3]) && r[3].length ? r[3] : [r[2]]).filter((k) => BLOCK_KINDS[k]).slice(0, MAX_STACK);
         if (!list.length) return;
         map.set(bkey(gx, gy), { gx, gy, kind: list[list.length - 1], stack: list });
@@ -879,7 +882,7 @@
     return false;
   }
   function movePlayer(dx, dy) {
-    let nx = Math.max(-MW_OUT + 40, Math.min(WORLD_W + MW_OUT - 40, player.x + dx));
+    let nx = Math.max(-WHITE_W + 40, Math.min(WORLD_W + MW_OUT - 40, player.x + dx));
     let ny = Math.max(-MW_OUT + 40, Math.min(WORLD_H + MW_OUT - 40, player.y + dy));
     if (player.flying) { player.x = nx; player.y = ny; return; }   // 날면 벽도 그냥 통과
     const feet = player.z || 0;
@@ -1134,7 +1137,7 @@
   }
 
   function drawBuildGhost(gx, gy) {
-    if (gx < -2 || gy < -2 || gx * BTILE > WORLD_W + BTILE || gy * BTILE > WORLD_H + BTILE) return;
+    if (gx < BGX_MIN - 2 || gy < -2 || gx * BTILE > WORLD_W + BTILE || gy * BTILE > WORLD_H + BTILE) return;
     const x = gx * BTILE, y = gy * BTILE;
     const border = isBorderCell(gx, gy);
     const cell = border ? null : blockAt(gx, gy);
@@ -1665,7 +1668,7 @@
       player.walk += dt * 14;
     } else player.walk = 0;
 
-    const targetCamX = Math.max(-MW_OUT, Math.min(WORLD_W + MW_OUT - W, player.x - W * 0.42));
+    const targetCamX = Math.max(-WHITE_W, Math.min(WORLD_W + MW_OUT - W, player.x - W * 0.42));
     const targetCamY = Math.max(-MW_OUT, Math.min(WORLD_H + MW_OUT - H, player.y - H * 0.5));
     cam.x += (targetCamX - cam.x) * Math.min(1, dt * 8);
     cam.y += (targetCamY - cam.y) * Math.min(1, dt * 8);
@@ -2106,6 +2109,67 @@
     drawCakeSign(z.x0 + 128, 178);
   }
 
+
+  // ⬜ 기지 뒤쪽(기지 왼쪽 바깥) 하얀색 자유 건축 땅
+  function drawWhiteLand() {
+    const x0 = -WHITE_W, x1 = 0;
+    const yTop = -MW_OUT, yBot = WORLD_H + MW_OUT;
+    // 하얀 바탕(#ffffff)
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(x0, yTop, WHITE_W, yBot - yTop);
+    // 아주 옅은 체크(#f8fafc) — 모눈종이 느낌
+    ctx.fillStyle = '#f8fafc';
+    for (let gx = -WHITE_W / BTILE; gx < 0; gx++) {
+      for (let gy = Math.floor(yTop / BTILE); gy <= Math.floor(yBot / BTILE); gy++) {
+        if (((gx + gy) % 2 + 2) % 2 !== 0) continue;
+        ctx.fillRect(gx * BTILE, gy * BTILE, BTILE, BTILE);
+      }
+    }
+    // 48px 건축 격자(연한 회색)
+    ctx.beginPath();
+    for (let x = x0; x <= x1; x += BTILE) { ctx.moveTo(x + 0.5, yTop); ctx.lineTo(x + 0.5, yBot); }
+    for (let y = Math.floor(yTop / BTILE) * BTILE; y <= yBot; y += BTILE) { ctx.moveTo(x0, y + 0.5); ctx.lineTo(x1, y + 0.5); }
+    ctx.strokeStyle = 'rgba(148,163,184,0.40)'; ctx.lineWidth = 1; ctx.stroke();
+    // 5칸(240px)마다 조금 진한 선
+    ctx.beginPath();
+    for (let x = x0; x <= x1; x += BTILE * 5) { ctx.moveTo(x, yTop); ctx.lineTo(x, yBot); }
+    for (let y = Math.floor(yTop / (BTILE * 5)) * BTILE * 5; y <= yBot; y += BTILE * 5) { ctx.moveTo(x0, y); ctx.lineTo(x1, y); }
+    ctx.strokeStyle = 'rgba(100,116,139,0.30)'; ctx.lineWidth = 2; ctx.stroke();
+    // 건축할 수 있는 구역(점선 테두리) — 맵 테두리 칸을 뺀 안쪽
+    ctx.save();
+    ctx.setLineDash([12, 8]);
+    ctx.strokeStyle = 'rgba(100,116,139,0.55)'; ctx.lineWidth = 3;
+    ctx.strokeRect(x0 + 6, BTILE + 6, WHITE_W - 12, BTILE * 13 - 12);
+    ctx.restore();
+    // 바닥 표지
+    ctx.textAlign = 'center';
+    ctx.font = 'bold 34px sans-serif';
+    ctx.fillStyle = 'rgba(148,163,184,0.60)';
+    ctx.fillText('⬜ 자유 건축 구역', x0 + WHITE_W / 2, WORLD_H / 2 - 4);
+    ctx.font = 'bold 16px sans-serif';
+    ctx.fillStyle = 'rgba(148,163,184,0.90)';
+    ctx.fillText('🪵 블럭으로 마음껏 지어 보세요 · 48px 칸', x0 + WHITE_W / 2, WORLD_H / 2 + 26);
+    // 입구 안내 간판
+    drawBuildZoneSign(-88, 214);
+  }
+  // ⬜ 자유 건축 구역 안내 간판
+  function drawBuildZoneSign(bx, by) {
+    ctx.save();
+    ctx.fillStyle = 'rgba(0,0,0,0.16)';
+    ctx.beginPath(); ctx.ellipse(bx, by + 4, 22, 7, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#94a3b8'; ctx.strokeStyle = '#64748b'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.roundRect(bx - 5, by - 30, 10, 34, 3); ctx.fill(); ctx.stroke();
+    const bw = 136, bh = 44, lx = bx - bw / 2, ly = by - 78;
+    ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.roundRect(lx, ly, bw, bh, 10); ctx.fill(); ctx.stroke();
+    ctx.textAlign = 'center';
+    ctx.font = 'bold 14px sans-serif'; ctx.fillStyle = '#334155';
+    ctx.fillText('⬜ 자유 건축 구역', bx, ly + 21);
+    ctx.font = 'bold 10px sans-serif'; ctx.fillStyle = '#64748b';
+    ctx.fillText('🪵 여기에 지어 보세요', bx, ly + 35);
+    ctx.restore();
+  }
+
   function draw() {
     ctx.clearRect(0, 0, W, H);
     ctx.save(); ctx.translate(-cam.x, -cam.y);
@@ -2124,6 +2188,8 @@
         ctx.globalAlpha = 1;
       }
     }
+
+    drawWhiteLand();
 
     const tile = 64;
     ZONES.forEach((z) => {
