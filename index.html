@@ -1301,7 +1301,7 @@
     for (let i = 0; i < n; i++) {
       const tx = Math.max(20, src.x - (120 + Math.random() * 200));   // 앞쪽(-120 ~ -320px)
       const ty = Math.min(WORLD_H - 30, Math.max(30, src.y + (Math.random() - 0.5) * 170));
-      jamTraps.push({ x: tx, y: ty, r: 26 + Math.random() * 10, life: 10 + Math.random() * 2, seed: Math.random() * 6.283 });
+      jamTraps.push({ x: tx, y: ty, r: 30 + Math.random() * 12, life: 10 + Math.random() * 2, seed: Math.random() * 6.283 });
     }
     addFloat(src.x, src.y - 70, '⚠️ 잼 마스터의 트랩! 앞쪽 바닥을 조심해', '#fbbf24');
     addSparks(src.x - 60, src.y, '#e11d48');
@@ -2533,36 +2533,49 @@
 
     // 🍯 바닥에 깔린 딸기잼 트랩 (밟으면 20초간 속도 Lv.1)
     jamTraps.forEach((t) => {
-      const fade = Math.max(0.25, Math.min(1, t.life / 1.2));
+      const fade = Math.max(0.3, Math.min(1, t.life / 1.2));
+      const pulse = 0.5 + 0.5 * Math.sin(performance.now() / 220 + t.seed);
       ctx.save();
+      // 위험 광채 — 어두운 잼 바닥에서도 한눈에 보이도록
+      const glow = ctx.createRadialGradient(t.x, t.y, t.r * 0.2, t.x, t.y, t.r * 1.5);
+      glow.addColorStop(0, 'rgba(255,205,222,0.55)');
+      glow.addColorStop(1, 'rgba(255,205,222,0)');
+      ctx.globalAlpha = (0.5 + 0.4 * pulse) * fade;
+      ctx.fillStyle = glow;
+      ctx.beginPath(); ctx.ellipse(t.x, t.y, t.r * 1.5, t.r * 0.95, 0, 0, Math.PI * 2); ctx.fill();
       // 끈적한 잼 웅덩이 (불규칙 물결)
-      ctx.globalAlpha = 0.9 * fade;
-      ctx.fillStyle = '#9f1239';
+      ctx.globalAlpha = 0.95 * fade;
       ctx.beginPath();
-      for (let i = 0; i <= 14; i++) {
-        const a = (i / 14) * Math.PI * 2;
-        const rr = t.r * (0.82 + 0.18 * Math.sin(a * 3 + t.seed));
+      for (let i = 0; i <= 16; i++) {
+        const a = (i / 16) * Math.PI * 2;
+        const rr = t.r * (0.84 + 0.16 * Math.sin(a * 3 + t.seed));
         const px = t.x + Math.cos(a) * rr;
         const py = t.y + Math.sin(a) * rr * 0.6;
         if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
       }
-      ctx.closePath(); ctx.fill();
-      ctx.fillStyle = '#e11d48';
-      ctx.beginPath(); ctx.ellipse(t.x, t.y - 1, t.r * 0.74, t.r * 0.42, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.closePath();
+      ctx.fillStyle = '#c8102e'; ctx.fill();
+      ctx.strokeStyle = 'rgba(255,236,242,0.85)'; ctx.lineWidth = 2.5; ctx.stroke();
+      // 잼 윤기
       ctx.fillStyle = '#fb7185';
-      ctx.beginPath(); ctx.ellipse(t.x + t.r * 0.16, t.y - 2, t.r * 0.34, t.r * 0.18, 0, 0, Math.PI * 2); ctx.fill();
-      // 윤기 하이라이트
-      ctx.fillStyle = 'rgba(255,255,255,0.55)';
-      ctx.beginPath(); ctx.ellipse(t.x - t.r * 0.3, t.y - t.r * 0.16, t.r * 0.2, t.r * 0.09, -0.5, 0, Math.PI * 2); ctx.fill();
-      // 위험 표시
-      ctx.globalAlpha = Math.min(1, 0.5 + fade);
+      ctx.beginPath(); ctx.ellipse(t.x + t.r * 0.14, t.y - t.r * 0.04, t.r * 0.36, t.r * 0.18, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.6)';
+      ctx.beginPath(); ctx.ellipse(t.x - t.r * 0.3, t.y - t.r * 0.18, t.r * 0.22, t.r * 0.1, -0.5, 0, Math.PI * 2); ctx.fill();
+      // 점선 경고 링
+      ctx.globalAlpha = (0.45 + 0.5 * pulse) * fade;
+      ctx.setLineDash([6, 5]);
+      ctx.strokeStyle = '#fecdd3'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.ellipse(t.x, t.y, t.r + 5 + pulse * 3, (t.r + 5 + pulse * 3) * 0.62, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.setLineDash([]);
+      // ⚠️ / 🍓 위험 표시
+      ctx.globalAlpha = Math.min(1, 0.75 + 0.25 * fade);
       ctx.textAlign = 'center';
-      ctx.font = `bold ${Math.round(t.r * 0.8)}px sans-serif`;
-      ctx.fillStyle = 'rgba(255,255,255,0.95)';
-      ctx.strokeStyle = 'rgba(120,10,40,0.85)'; ctx.lineWidth = 3;
-      const mark = `${Math.sin(t.life * 6 + t.seed) > 0 ? '⚠️' : '🍓'}`;
-      ctx.strokeText(mark, t.x, t.y + t.r * 0.2);
-      ctx.fillText(mark, t.x, t.y + t.r * 0.2);
+      ctx.font = `bold ${Math.round(t.r * 1.05)}px sans-serif`;
+      ctx.fillStyle = '#fff7fa';
+      ctx.strokeStyle = 'rgba(120,10,40,0.9)'; ctx.lineWidth = 3;
+      const mark = Math.sin(t.life * 6 + t.seed) > 0 ? '⚠️' : '🍓';
+      ctx.strokeText(mark, t.x, t.y + t.r * 0.22);
+      ctx.fillText(mark, t.x, t.y + t.r * 0.22);
       ctx.restore();
     });
 
