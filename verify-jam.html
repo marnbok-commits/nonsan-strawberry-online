@@ -1366,13 +1366,9 @@
       { name: '👑 로얄 딸기케이크', img: 'royal_cake', inc: 2000000, weight: 0.80, hold: 1.55 }
     ];
     player.bag = [{ name: '🍓 수제 딸기잼', img: 'jam_berry', inc: 3500000, weight: 0.85, hold: 1.70 }];
-    player.jamSlowTimer = 20;
-    jamTraps = [
-      { x: player.x - 150, y: player.y - 50, r: 36, life: 90, seed: 1.2 },
-      { x: player.x - 250, y: player.y + 70, r: 32, life: 90, seed: 3.4 },
-      { x: player.x - 330, y: player.y - 90, r: 38, life: 90, seed: 5.1 },
-      { x: player.x - 420, y: player.y + 30, r: 34, life: 90, seed: 2.3 }
-    ];
+    // 잼을 들고 있는 상태 → 트랩이 앞쪽에 깔리는지, 밟으면 20초 디버프가 걸리는지 확인
+    player.carrying = { name: '🍓 수제 딸기잼', img: 'jam_berry', inc: 3500000, weight: 0.85, hold: 1.70, zoneIdx: 15 };
+    jamTraps = [{ x: player.x - 10, y: player.y, r: 40, life: 90, seed: 1.1 }];
     cam.x = player.x - 300;
     dexScanOwned();
   }
