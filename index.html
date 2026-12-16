@@ -1481,6 +1481,8 @@
 
   function initLocalWorld() {
     loadOnline();
+    if (world === 2) { player.x = W2_SPAWN.x; player.y = W2_SPAWN.y; }   // 🌀 불러온 월드에 맞는 위치
+    player.z = 0; player.vz = 0;
     missiles = []; bullets = []; telegraphs = []; jamTraps = [];
     player.jamSlowTimer = 0; player.jamTrapCd = 0;
     gunGrantTimer = 3600;
