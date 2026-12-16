@@ -2782,7 +2782,7 @@
     const t = performance.now() / 700;
     for (let i = 0; i < 260; i++) {
       const sx = W2_OX - 140 + ((i * 137.5) % (W2_W + 280));
-      const sy = 6 + ((i * 91.7) % (WORLD_H + 30));
+      const sy = -MW_OUT + ((i * 91.7) % (WORLD_H + MW_OUT * 2));
       if (sx < cam.x - 30 || sx > cam.x + W + 30 || sy < cam.y - 30 || sy > cam.y + H + 30) continue;
       ctx.globalAlpha = 0.35 + 0.6 * (0.5 + 0.5 * Math.sin(t + i));
       ctx.fillStyle = i % 7 === 0 ? '#a5b4fc' : (i % 5 === 0 ? '#fbcfe8' : '#ffffff');
@@ -2898,12 +2898,13 @@
 
   // 💡 기지 진열장 — ox 만큼 옮겨 그린다(1월드 0 · 2월드 W2_OX)
   function drawBaseAt(ox, cosmic) {
-    ctx.fillStyle = player.maxSlots > 8 ? 'rgba(217, 119, 6, 0.28)' : (cosmic ? 'rgba(139,92,246,0.20)' : 'rgba(0, 0, 0, 0.14)');
-    ctx.strokeStyle = player.maxSlots > 8 ? '#f59e0b' : (cosmic ? 'rgba(196,181,253,0.55)' : 'rgba(255,255,255,0.25)');
+    const unlocked = player.maxSlots > 8;
+    ctx.fillStyle = cosmic ? 'rgba(139,92,246,0.22)' : (unlocked ? 'rgba(217, 119, 6, 0.28)' : 'rgba(0, 0, 0, 0.14)');
+    ctx.strokeStyle = cosmic ? 'rgba(196,181,253,0.6)' : (unlocked ? '#f59e0b' : 'rgba(255,255,255,0.25)');
     ctx.lineWidth = 2;
     ctx.beginPath(); ctx.roundRect(ox + 22, 72, 376, 254, 12); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#fef3c7'; ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'left';
-    ctx.fillText(player.maxSlots > 8 ? '🏠 2층 (8칸)' : '🔒 2층 (9칸부터 해금)', ox + 30, 88);
+    ctx.fillStyle = cosmic ? '#e9d5ff' : '#fef3c7'; ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'left';
+    ctx.fillText(unlocked ? '🏠 2층 (8칸)' : '🔒 2층 (9칸부터 해금)', ox + 30, 88);
 
     ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
     ctx.strokeStyle = cosmic ? 'rgba(196,181,253,0.5)' : 'rgba(255,255,255,0.35)';
