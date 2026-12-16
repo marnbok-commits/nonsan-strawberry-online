@@ -1672,6 +1672,7 @@
     roomBadge.textContent = `${world === 2 ? '🌌2월드' : '🌍1월드'} · ${roomCode === 'public-plaza' ? '🌐광장' : roomCode} · ${1 + sameWorld}명`;
     if (rebirthBtn) rebirthBtn.textContent = `🔁환생 ×${rebirthCount}`;
     updatePortalUI();
+    if (rebirthModal && !rebirthModal.classList.contains('hidden')) updateRebirthModal();
   }
 
   function syncMe() {
@@ -1707,9 +1708,9 @@
     rbCountEl.textContent = `🔁 ${rebirthCount}환생`;
     rbMultEl.textContent = `수입 배율 ×${rebirthMult().toFixed(2)} (환생마다 ×1.5 누적 · 다음 ×${Math.pow(1.5, rebirthCount + 1).toFixed(2)})`;
     rbSpeedEl.textContent = `환생 시작 속도: ⚡Lv.${1 + rebirthCount}`;
-    rbReqEl.textContent = `다음 환생 조건: 🗲 ${fmt(req)}원 보유`;
+    rbReqEl.textContent = `다음 환생 조건: 💰 ${fmt(req)}원 보유`;
     rbFillEl.style.width = `${pct}%`;
-    rbHaveEl.textContent = `현재 보유: 🗲 ${fmt(player.money)}원 (${Math.floor(pct)}%)`;
+    rbHaveEl.textContent = `현재 보유: 💰 ${fmt(player.money)}원 (${Math.floor(pct)}%)`;
     rbPortalEl.textContent = rebirthCount >= PORTAL_NEED
       ? `🌀 2월드 포탈: 열렸어요! (환생 ×${rebirthCount} · 필요 ×${PORTAL_NEED})`
       : `🌀 2월드 포탈: 환생 ×${PORTAL_NEED} 필요 (현재 ${rebirthCount}/${PORTAL_NEED})`;
@@ -1721,7 +1722,7 @@
   function doRebirth() {
     const req = rebirthReq();
     if (player.money < req) {
-      rbMsg.textContent = `아직 부족해요! 🗲 ${fmt(req)}원 필요 (현재 ${fmt(player.money)}원)`;
+      rbMsg.textContent = `아직 부족해요! 💰 ${fmt(req)}원 필요 (현재 ${fmt(player.money)}원)`;
       return;
     }
     const was = rebirthCount;
@@ -1733,7 +1734,9 @@
     player.spdLv = 1 + rebirthCount;              // 환생 시작 속도 보너스
     player.activeSpdLv = player.spdLv;
     if (world === 2 && rebirthCount < PORTAL_NEED) world = 1;
-    player.x = 200; player.y = 350; player.z = 0; player.vz = 0;
+    if (world === 2) { player.x = W2_SPAWN.x; player.y = W2_SPAWN.y; }
+    else { player.x = 200; player.y = 350; }
+    player.z = 0; player.vz = 0;
     saveOnline();
     updateUI();
     updateRebirthModal();
@@ -2038,7 +2041,8 @@
       }
     } else stealProg = 0;
 
-    if (player.carrying && player.x <= SAFE_X) {
+    const baseEdge = world === 2 ? W2_OX + SAFE_X : SAFE_X;   // 🏡 월드별 기지 경계
+    if (player.carrying && player.x <= baseEdge) {
       const got = player.carrying; player.carrying = null;
       guards.forEach((g) => { g.awake = false; });
       if (player.base.length < player.maxSlots) player.base.push(got);
@@ -2097,8 +2101,8 @@
       }
       if (chasing && !isSafeZone(player.x) && !player.flying && Math.hypot(player.x - g.x, player.y - g.y) < 42 && player.stun <= 0) {
         player.stun = 1.4; g.awake = false;
-        if (player.carrying) { spawns.push({ zoneIdx: g.zoneIdx, x: player.x, y: player.y, berry: player.carrying }); player.carrying = null; }
-        player.x = 200;
+        if (player.carrying) { spawns.push({ zoneIdx: g.zoneIdx, world: g.world || 1, x: player.x, y: player.y, berry: player.carrying }); player.carrying = null; }
+        player.x = world === 2 ? W2_SPAWN.x : 200;
         addFloat(player.x, player.y - 45, '🚨 수호자에게 잡혔다!', '#ef4444');
       }
     });
@@ -2191,7 +2195,7 @@
           // 🍦 생크림 · 🍯 잼 방울 세례 — 기지로 날려보내지진 않지만 손에 든 아이템을 놓친다
           player.stun = 0.9;
           if (player.carrying) {
-            spawns.push({ zoneIdx: player.carrying.zoneIdx ?? ZONES.length - 1, x: player.x, y: player.y, berry: player.carrying });
+            spawns.push({ zoneIdx: player.carrying.zoneIdx ?? ZONES.length - 1, world: player.carrying.world || 1, x: player.x, y: player.y, berry: player.carrying });
             player.carrying = null;
           }
           addSparks(m.x, m.y, '#f9a8d4');
@@ -2199,10 +2203,10 @@
         } else {
           player.stun = 1.2;
           if (player.carrying) {
-            spawns.push({ zoneIdx: player.carrying.zoneIdx ?? ZONES.length - 1, x: player.x, y: player.y, berry: player.carrying });
+            spawns.push({ zoneIdx: player.carrying.zoneIdx ?? ZONES.length - 1, world: player.carrying.world || 1, x: player.x, y: player.y, berry: player.carrying });
             player.carrying = null;
           }
-          player.x = 200;
+          player.x = world === 2 ? W2_SPAWN.x : 200;
           addFloat(player.x, player.y - 45, m.kind === 'rifle' ? '💥 딸기 소총 명중!' : '💥 딸기 미사일 명중!', '#ef4444');
         }
       }
@@ -2784,11 +2788,12 @@
   }
 
   function drawGalaxyZoneBg(z, tile) {
+    const yTop = -MW_OUT, yBot = WORLD_H + MW_OUT;
     const grad = ctx.createLinearGradient(z.x0, 0, z.x0, WORLD_H);
     grad.addColorStop(0, z.bg1); grad.addColorStop(1, z.bg2);
-    ctx.fillStyle = grad; ctx.fillRect(z.x0, 0, z.x1 - z.x0, WORLD_H);
+    ctx.fillStyle = grad; ctx.fillRect(z.x0, yTop, z.x1 - z.x0, yBot - yTop);
     ctx.save();
-    ctx.beginPath(); ctx.rect(z.x0, 0, z.x1 - z.x0, WORLD_H); ctx.clip();
+    ctx.beginPath(); ctx.rect(z.x0, yTop, z.x1 - z.x0, yBot - yTop); ctx.clip();
     // 은하수 띠
     const t = performance.now() / 1000;
     for (let k = 0; k < 3; k++) {
@@ -3001,7 +3006,7 @@
         }
       }
       if (z.safe && !z.home) {
-        ctx.strokeStyle = '#16a34a'; ctx.lineWidth = 5;
+        ctx.strokeStyle = z.world === 2 ? '#a78bfa' : '#16a34a'; ctx.lineWidth = 5;
         ctx.strokeRect(z.x0 + 4, 20, z.x1 - z.x0 - 8, WORLD_H - 40);
         ctx.font = '40px sans-serif'; ctx.textAlign = 'center';
         ctx.globalAlpha = 0.28; ctx.fillText('🛡️', (z.x0 + z.x1) / 2, WORLD_H / 2 + 12); ctx.globalAlpha = 1;
