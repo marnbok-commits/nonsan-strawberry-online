@@ -169,6 +169,28 @@
   .dex-price { font-size: 9px; color: #fde047; }
   .dex-cnt { font-size: 9px; color: #f9a8d4; font-weight: 800; }
   .dex-lock { font-size: 20px; line-height: 1.1; }
+
+  /* 🌀 2월드 포탈 입장 버튼 · 🔁 환생 */
+  .portal-btn {
+    position: fixed; left: 50%; transform: translateX(-50%); bottom: 150px; z-index: 21;
+    border: 3px solid #fff; border-radius: 999px; padding: 9px 15px;
+    font-weight: 800; font-size: 13px; color: #fff; white-space: nowrap; cursor: pointer;
+    background: linear-gradient(135deg, #a855f7, #22d3ee);
+    box-shadow: 0 6px 18px rgba(0,0,0,0.45), 0 0 22px rgba(168,85,247,0.5);
+    max-width: 62vw; overflow: hidden; text-overflow: ellipsis;
+  }
+  @media (max-width: 800px), (max-height: 500px) {
+    .portal-btn { bottom: 156px; padding: 7px 11px; font-size: 11.5px; max-width: 58vw; }
+  }
+  .rb-card {
+    background: rgba(255,255,255,0.10); border: 2px solid rgba(196,181,253,0.55);
+    border-radius: 16px; padding: 10px 14px; width: 100%; max-width: 430px;
+    display: flex; flex-direction: column; gap: 6px;
+  }
+  .rb-big { font-size: 21px; font-weight: 800; color: #e9d5ff; }
+  .rb-line { font-size: 12px; color: #e2e8f0; font-weight: 700; }
+  .rb-req { font-size: 13px; font-weight: 800; color: #fde047; }
+  .rb-keep { font-size: 10.5px; color: #cbd5e1; line-height: 1.55; max-width: 430px; }
 </style>
 </head>
 <body>
@@ -187,6 +209,7 @@
       <button class="icon-btn" id="customBtn" style="background:linear-gradient(135deg, #ec4899, #8b5cf6);font-weight:800;">🎨꾸미기</button>
       <button class="icon-btn" id="bagBtn" style="background:linear-gradient(135deg, #f59e0b, #d97706);font-weight:800;">🎒가방(<span id="bagCount">0</span>)</button>
       <button class="icon-btn" id="dexBtn" style="background:linear-gradient(135deg, #8b5cf6, #6d28d9);font-weight:800;">📖도감(0/15)</button>
+      <button class="icon-btn" id="rebirthBtn" style="background:linear-gradient(135deg, #a855f7, #6d28d9);font-weight:800;">🔁환생 ×0</button>
       <button class="icon-btn" id="shopBtn" style="display:none;background:linear-gradient(135deg, #10b981, #047857);font-weight:800;">🏪 상점 열기</button>
       <button class="icon-btn" id="duelBtn" style="background:linear-gradient(135deg, #ef4444, #b91c1c);font-weight:800;">🌉 다리 결투</button>
       <button class="icon-btn" id="exitDuelBtn" style="display:none;background:linear-gradient(135deg, #334155, #0f172a);font-weight:800;">🚪 나가기</button>
@@ -218,6 +241,8 @@
       <button class="steal-btn off" id="stealBtn">🍓<br>꾹훔치기</button>
     </div>
   </div>
+
+  <button class="portal-btn" id="portalBtn" style="display:none;">🌀 2월드 입장</button>
 
   <div class="build-bar" id="buildBar">
     <span style="font-size:11px;font-weight:800;color:#fde047;white-space:nowrap;">🪵 설치</span>
@@ -308,6 +333,29 @@
     <button class="icon-btn" id="closeDexBtn" style="padding:8px 22px;font-size:14px;">닫기</button>
   </div>
 
+  <div class="modal hidden" id="rebirthModal" style="z-index:34;">
+    <h2>🔁 환생 (Rebirth)</h2>
+    <div class="rb-card">
+      <div class="rb-big" id="rbCount">🔁 0환생</div>
+      <div class="rb-line" id="rbMult">수입 배율 ×1.00 (환생마다 ×1.5 누적)</div>
+      <div class="rb-line" id="rbSpeed">환생 시작 속도: ⚡Lv.1</div>
+      <div class="rb-req" id="rbReq">다음 환생 조건: 💰 10.0M원 보유</div>
+      <div class="dex-progress" style="max-width:400px;margin-top:2px;">
+        <div class="bar"><div class="fill" id="rbFill" style="width:0%;background:linear-gradient(90deg,#a855f7,#22d3ee);"></div></div>
+      </div>
+      <div class="rb-line" id="rbHave">현재 보유: 0원 (0%)</div>
+    </div>
+    <div class="rb-line" id="rbPortal" style="color:#c4b5fd;">🌀 2월드 포탈: 환생 ×2 필요 (현재 0/2)</div>
+    <div class="rb-keep">✅ 유지 — 📖도감 해금 · 🪵건축 블럭 · 🪪평생 고정 ID · 👥친구 · 🔁환생 횟수 · 🌌2월드 아이템<br>♻️ 초기화 — 💰돈 · 1월드 기지/가방 아이템 · ⚡스피드 레벨</div>
+    <div class="form-row">
+      <button class="m-btn" id="rbDoBtn" style="max-width:220px;background:linear-gradient(135deg,#a855f7,#7c3aed);">🔁 환생하기</button>
+      <button class="icon-btn" id="rbCloseBtn" style="padding:10px 16px;font-size:13px;">닫기</button>
+    </div>
+    <div class="err" id="rbMsg"></div>
+    <button class="icon-btn" id="rbTestBtn" style="display:none;background:linear-gradient(135deg,#0f766e,#134e4a);padding:6px 12px;font-size:11px;">🛠 제작자 테스트 · 환생 조건 돈 채우기</button>
+    <button class="icon-btn" id="rbTpBtn" style="display:none;background:linear-gradient(135deg,#1e3a8a,#0f172a);padding:6px 12px;font-size:11px;">🛠 제작자 테스트 · 포탈 앞으로 이동</button>
+  </div>
+
   <div class="modal hidden" id="friendModal">
     <h2>👥 친구 검색 · 서버 합류</h2>
     <div class="form-row">
@@ -392,6 +440,21 @@
   const adminOkBtn = document.getElementById('adminOkBtn');
   const adminCancelBtn = document.getElementById('adminCancelBtn');
   const adminErr = document.getElementById('adminErr');
+  const rebirthBtn = document.getElementById('rebirthBtn');
+  const rebirthModal = document.getElementById('rebirthModal');
+  const rbCountEl = document.getElementById('rbCount');
+  const rbMultEl = document.getElementById('rbMult');
+  const rbSpeedEl = document.getElementById('rbSpeed');
+  const rbReqEl = document.getElementById('rbReq');
+  const rbFillEl = document.getElementById('rbFill');
+  const rbHaveEl = document.getElementById('rbHave');
+  const rbPortalEl = document.getElementById('rbPortal');
+  const rbDoBtn = document.getElementById('rbDoBtn');
+  const rbCloseBtn = document.getElementById('rbCloseBtn');
+  const rbMsg = document.getElementById('rbMsg');
+  const rbTestBtn = document.getElementById('rbTestBtn');
+  const rbTpBtn = document.getElementById('rbTpBtn');
+  const portalBtn = document.getElementById('portalBtn');
 
   let myAnimal = localStorage.getItem('ns_on_animal') || 'bear';
   let myOutfit = localStorage.getItem('ns_on_outfit') || '#2563eb';
@@ -491,20 +554,55 @@
   }
   function zoneMaxInc(z) { return zoneItems(z).reduce((m, it) => Math.max(m, it.inc || 0), 0); }
   function makeSpawn(zi, forced) {
-    const z = ZONES[zi];
+    const z = ALL_ZONES[zi];
     const it = forced || pickZoneItem(z);
     if (!it) return null;
     return {
       zoneIdx: zi,
+      world: z.world || 1,
       x: z.x0 + 60 + Math.random() * (z.x1 - z.x0 - 120),
       y: 90 + Math.random() * (WORLD_H - 180),
-      berry: { name: it.name, img: it.img, inc: it.inc, weight: it.weight, hold: it.hold, zoneIdx: zi }
+      berry: { name: it.name, img: it.img, inc: it.inc, weight: it.weight, hold: it.hold, zoneIdx: zi, world: z.world || 1 }
     };
   }
   const CAKE_IMGS = ['cake_slice', 'whole_cake', 'royal_cake'];
   const JAM_IMGS = ['jam_berry', 'jam_gold', 'jam_royal'];
 
-  function isSafeZone(x) { return ZONES.some((z) => z.safe && x >= z.x0 && x <= z.x1); }
+  // ══════════════ 🌀 2월드 (환생 ×2 개방 · 우주 딸기 왕국) ══════════════
+  const W2_OX = WORLD_W + 800;                 // 2월드 좌표 시작 (1월드와 겹치지 않게 멀리)
+  const W2_ZONES = [
+    { name: '🌌 은하수 기지',       x0: W2_OX,         x1: W2_OX + 420,  bg1: '#1b1145', bg2: '#2a1a5e', safe: true, home: true, world: 2 },
+    { name: '🛡️ 별빛 쉼터',        x0: W2_OX + 420,   x1: W2_OX + 620,  bg1: '#312e81', bg2: '#4338ca', safe: true, world: 2 },
+    { name: '🌟 별빛 딸기밭',       x0: W2_OX + 620,   x1: W2_OX + 1120, bg1: '#2a1a5e', bg2: '#3b1f7a', world: 2, guardSpd: 470, star: true,
+      berry: '🌟 별빛 딸기', img: 'star_berry', inc: 12000000, weight: 0.55, hold: 1.15,
+      items: [
+        { name: '🌟 별빛 딸기', img: 'star_berry',   inc: 12000000, weight: 0.55, hold: 1.15, pick: 0.50 },
+        { name: '💫 유성 딸기', img: 'meteor_berry', inc: 30000000, weight: 0.65, hold: 1.30, pick: 0.33 },
+        { name: '🌠 혜성 딸기', img: 'comet_berry',  inc: 75000000, weight: 0.75, hold: 1.45, pick: 0.17 }
+      ] },
+    { name: '🥛 은하수 딸기우유',   x0: W2_OX + 1120,  x1: W2_OX + 1620, bg1: '#312e81', bg2: '#4c1d95', world: 2, guardSpd: 500, boss: 'galaxy',
+      berry: '🥛 은하수 딸기우유', img: 'milk_galaxy', inc: 150000000, weight: 0.80, hold: 1.50,
+      items: [
+        { name: '🥛 은하수 딸기우유', img: 'milk_galaxy',    inc: 150000000, weight: 0.80, hold: 1.50, pick: 0.60 },
+        { name: '🌌 심우주 딸기우유', img: 'milk_deepspace', inc: 380000000, weight: 0.90, hold: 1.65, pick: 0.40 }
+      ] },
+    { name: '💫 초신성 왕관',       x0: W2_OX + 1620,  x1: W2_OX + 2220, bg1: '#4c1d95', bg2: '#6d28d9', world: 2, guardSpd: 540, boss: 'nova',
+      berry: '💫 초신성 왕관', img: 'nova_crown', inc: 900000000, weight: 0.95, hold: 1.80,
+      items: [
+        { name: '💫 초신성 왕관',    img: 'nova_crown',   inc: 900000000,  weight: 0.95, hold: 1.80, pick: 0.60 },
+        { name: '👑 은하 황제 왕관', img: 'galaxy_crown', inc: 2200000000, weight: 1.00, hold: 2.00, pick: 0.40 }
+      ] }
+  ];
+  const W2_W = 2220;                                 // 2월드 전체 폭
+  const ALL_ZONES = ZONES.concat(W2_ZONES);
+  const STAR_IMGS = ['star_berry', 'meteor_berry', 'comet_berry'];
+  const CROWN_IMGS = ['nova_crown', 'galaxy_crown'];
+  const PORTAL_NEED = 2;                             // 🌀 2월드 입장 조건: 환생 ×2
+  const PORTAL_W1 = { x: -360, y: 520 };             // 1월드 포탈 — 하얀 자유 건축 구역 가운데
+  const PORTAL_W2 = { x: W2_OX + 330, y: 650 };      // 2월드 → 1월드 귀환 포탈
+  const W2_SPAWN = { x: W2_OX + 200, y: 615 };
+
+  function isSafeZone(x) { return ALL_ZONES.some((z) => z.safe && x >= z.x0 && x <= z.x1); }
 
   let W = 720, H = 380, isPortrait = false;
   // 🔄 화면 회전 모드 — 자동(세로면 가로로 돌림) → 가로 90° → 가로 270° → 세로 0°(회전 끔)
@@ -598,6 +696,7 @@
   let running = false, lastTs = 0, secAccum = 0, syncAccum = 0;
   let cam = { x: 0, y: 160 };
   let player = { x: 200, y: 350, z: 0, vz: 0, groundZ: 0, dir: 1, carrying: null, stun: 0, batCd: 0, swing: 0, pistolTime: 0, pistolCd: 0, walk: 0, money: 0, spdLv: 1, activeSpdLv: 1, maxSlots: 6, jamSlowTimer: 0, jamTrapCd: 0, base: [], bag: [] };
+  let rebirthCount = 0, world = 1, portalHintCd = 0;   // 🔁 환생 횟수 · 🌀 현재 월드
   let others = {};
   let holdingSteal = false, stealProg = 0, nearTarget = null;
   let guards = [], spawns = [], floats = [], sparks = [], missiles = [], bullets = [], telegraphs = [], jamTraps = [];
@@ -683,6 +782,7 @@
   function placeBlock(gx, gy, kind, broadcast = true) {
     if (!BLOCK_KINDS[kind]) return false;
     if (gx < BGX_MIN || gy < 0 || gx * BTILE >= WORLD_W || gy * BTILE >= WORLD_H) return false;
+    if (Math.hypot((gx + 0.5) * BTILE - PORTAL_W1.x, (gy + 0.5) * BTILE - PORTAL_W1.y) < BTILE * 1.7) return false;   // 🌀 포탈 자리는 비워 둔다
     const ex = blockAt(gx, gy);
     let stack;
     if (ex) {
@@ -745,7 +845,10 @@
 
   // ── 기본 맵 벽(테두리) ──
   function isBorderCell(gx, gy) { return gx === 0 || gy === 0 || gx === GW - 1 || gy === GH - 1; }
-  function hasMapWall(gx, gy) { return isBorderCell(gx, gy) && !removedWalls.has(wkey(gx, gy)); }
+  // 🚪 왼쪽 담장에 난 자유 건축 구역 출입문 — 포탈이 있는 하얀 땅으로 걸어갈 수 있다
+  const GATE_CELLS = new Set(['0,13']);
+  function isGateCell(gx, gy) { return GATE_CELLS.has(wkey(gx, gy)); }
+  function hasMapWall(gx, gy) { return isBorderCell(gx, gy) && !isGateCell(gx, gy) && !removedWalls.has(wkey(gx, gy)); }
   function removeMapWall(gx, gy, broadcast = true) {
     if (!isBorderCell(gx, gy) || removedWalls.has(wkey(gx, gy))) return false;
     removedWalls.add(wkey(gx, gy));
@@ -918,8 +1021,14 @@
     return false;
   }
   function movePlayer(dx, dy) {
-    let nx = Math.max(-WHITE_W + 40, Math.min(WORLD_W + MW_OUT - 40, player.x + dx));
-    let ny = Math.max(-MW_OUT + 40, Math.min(WORLD_H + MW_OUT - 40, player.y + dy));
+    let nx, ny;
+    if (world === 2) {
+      nx = Math.max(W2_OX + 26, Math.min(W2_OX + W2_W - 26, player.x + dx));
+      ny = Math.max(26, Math.min(WORLD_H - 26, player.y + dy));
+    } else {
+      nx = Math.max(-WHITE_W + 40, Math.min(WORLD_W + MW_OUT - 40, player.x + dx));
+      ny = Math.max(-MW_OUT + 40, Math.min(WORLD_H + MW_OUT - 40, player.y + dy));
+    }
     if (player.flying) { player.x = nx; player.y = ny; return; }   // 날면 벽도 그냥 통과
     const feet = player.z || 0;
     const inside = !!blockAt(Math.floor(player.x / BTILE), Math.floor(player.y / BTILE));
@@ -942,7 +1051,12 @@
     return { gx: Math.floor((p.x + cam.x) / BTILE), gy: Math.floor((p.y + cam.y) / BTILE) };
   }
   function handleBuildTap(gx, gy) {
+    if (world === 2) { addFloat(player.x, player.y - 50, '🌌 2월드에서는 블럭을 놓을 수 없어요 (1월드 자유 건축 구역)', '#fde047'); return; }
     const borderWall = hasMapWall(gx, gy);
+    if (Math.hypot((gx + 0.5) * BTILE - PORTAL_W1.x, (gy + 0.5) * BTILE - PORTAL_W1.y) < BTILE * 1.7) {
+      addFloat(player.x, player.y - 50, '🌀 2월드 포탈 자리에는 블럭을 놓지 않아요', '#fde047');
+      return;
+    }
     if (buildKind === 'eraser') {
       if (removeBlock(gx, gy)) { addFloat(player.x, player.y - 50, '🗑️ 블럭 철거!', '#fca5a5'); return; }
       if (borderWall && removeMapWall(gx, gy)) {
@@ -976,6 +1090,11 @@
     const kind = buildKind === 'eraser' ? 'wood' : buildKind;
     const gx = Math.floor(player.x / BTILE) + player.dir;
     const gy = Math.floor(player.y / BTILE);
+    if (world === 2) { addFloat(player.x, player.y - 50, '🌌 2월드에서는 블럭을 놓을 수 없어요', '#fde047'); return; }
+    if (Math.hypot((gx + 0.5) * BTILE - PORTAL_W1.x, (gy + 0.5) * BTILE - PORTAL_W1.y) < BTILE * 1.7) {
+      addFloat(player.x, player.y - 50, '🌀 2월드 포탈 자리에는 블럭을 놓지 않아요', '#fde047');
+      return;
+    }
     if (isBorderCell(gx, gy)) { addFloat(player.x, player.y - 50, '맵 테두리 칸엔 설치할 수 없어요', '#fde047'); return; }
     const res = placeBlock(gx, gy, kind);
     if (res === 'full') { addFloat(player.x, player.y - 50, `⬆ 최대 ${MAX_STACK}층까지 쌓을 수 있어요`, '#fde047'); return; }
@@ -1041,6 +1160,27 @@
     drawBrickWall(x, y, BTILE - 1, BTILE - 1, MWALL_RISE);
   }
 
+  // 🚪 자유 건축 구역으로 통하는 빛의 문
+  function drawGateCell(gx, gy) {
+    const x = gx * BTILE, y = gy * BTILE;
+    const t = performance.now() / 1000;
+    ctx.save();
+    const g = ctx.createLinearGradient(x, y, x + BTILE, y + BTILE);
+    g.addColorStop(0, 'rgba(56,189,248,0.60)'); g.addColorStop(1, 'rgba(167,139,250,0.30)');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.roundRect(x + 4, y + 3, BTILE - 8, BTILE - 6, 8); ctx.fill();
+    ctx.strokeStyle = '#67e8f9'; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.roundRect(x + 4, y + 3, BTILE - 8, BTILE - 6, 8); ctx.stroke();
+    ctx.textAlign = 'center';
+    ctx.globalAlpha = 0.65 + 0.35 * Math.sin(t * 3);
+    ctx.font = 'bold 18px sans-serif'; ctx.fillStyle = '#e0f2fe';
+    ctx.fillText('🌀', x + BTILE / 2, y + BTILE / 2 + 4);
+    ctx.globalAlpha = 1;
+    ctx.font = 'bold 9px sans-serif'; ctx.fillStyle = '#bae6fd';
+    ctx.fillText('⬜ 입구', x + BTILE / 2, y + BTILE - 8);
+    ctx.restore();
+  }
+
   function drawWallRubble(x, y) {
     ctx.save();
     ctx.globalAlpha = 0.75;
@@ -1064,6 +1204,7 @@
         const x = gx * BTILE, y = gy * BTILE;
         if (x + BTILE < vL || x > vR || y + BTILE < vT || y > vB) continue;
         if (hasMapWall(gx, gy)) drawMapWallCell(gx, gy);
+        else if (isGateCell(gx, gy)) drawGateCell(gx, gy);
         else drawWallRubble(x, y);
       }
     }
@@ -1280,8 +1421,14 @@
 
   function upCost() { return Math.floor(50 * Math.pow(1.65, player.spdLv - 1)); }
   function baseUpCost() { return Math.floor(250 * Math.pow(1.85, player.maxSlots - 6)); }
-  function totalInc() { return player.base.reduce((s, b) => s + b.inc, 0); }
+  // 🔁 환생 — 수입 배율 ×1.5 누적 · 환생 횟수만큼 시작 속도 보너스
+  function rebirthMult() { return Math.pow(1.5, rebirthCount); }
+  function rebirthReq(n) { return 10000000 * Math.pow(2, n === undefined ? rebirthCount : n); }
+  function totalInc() { return player.base.reduce((s, b) => s + b.inc, 0) * rebirthMult(); }
+  function world2Items(list) { return (Array.isArray(list) ? list : []).filter((it) => it && it.world === 2); }
   function fmt(n) {
+    if (n >= 1e12) return (n / 1e12).toFixed(1) + 'T';
+    if (n >= 1e9) return (n / 1e9).toFixed(1) + 'B';
     if (n >= 1e6) return (n / 1e6).toFixed(1) + 'M';
     if (n >= 1e3) return (n / 1e3).toFixed(1) + 'K';
     return Math.floor(n).toLocaleString();
@@ -1317,6 +1464,8 @@
     localStorage.setItem('ns_on_bag', JSON.stringify(player.bag));
     localStorage.setItem('ns_on_animal', myAnimal);
     localStorage.setItem('ns_on_outfit', myOutfit);
+    localStorage.setItem('ns_on_rebirth', String(rebirthCount));
+    localStorage.setItem('ns_on_world', String(world));
   }
   function loadOnline() {
     player.money = Number(localStorage.getItem('ns_on_money') || '0');
@@ -1325,6 +1474,8 @@
     player.maxSlots = Math.min(MAX_SLOTS, Math.max(6, Number(localStorage.getItem('ns_on_slots') || '6')));
     try { player.base = JSON.parse(localStorage.getItem('ns_on_base') || '[]'); } catch { player.base = []; }
     try { player.bag = JSON.parse(localStorage.getItem('ns_on_bag') || '[]'); } catch { player.bag = []; }
+    rebirthCount = Math.max(0, Math.floor(Number(localStorage.getItem('ns_on_rebirth') || '0') || 0));
+    world = (Number(localStorage.getItem('ns_on_world') || '1') === 2 && rebirthCount >= PORTAL_NEED) ? 2 : 1;
   }
   loadOnline();
 
@@ -1334,23 +1485,26 @@
     player.jamSlowTimer = 0; player.jamTrapCd = 0;
     gunGrantTimer = 3600;
     guards = [];
-    ZONES.forEach((z, zi) => {
+    ALL_ZONES.forEach((z, zi) => {
       if (z.guardSpd > 0) {
         const isDiaBoss = z.img === 'milk_diamond';
         const isCakeBoss = z.img === 'cupcake';
         const isChefBoss = z.boss === 'chef';
         const isJamBoss = z.boss === 'jam';
-        const isBoss = isDiaBoss || isCakeBoss || isChefBoss || isJamBoss;
+        const isGalaxyBoss = z.boss === 'galaxy';      // 🌌 은하수 딸기우유 수호자
+        const isNovaBoss = z.boss === 'nova';          // 💫 초신성 왕관 수호자
+        const isBoss = isDiaBoss || isCakeBoss || isChefBoss || isJamBoss || isGalaxyBoss || isNovaBoss;
         guards.push({
-          zoneIdx: zi, isBoss, bossType: isDiaBoss ? 'diamond' : (isCakeBoss ? 'cupcake' : (isChefBoss ? 'chef' : (isJamBoss ? 'jam' : null))),
-          shotCd: isDiaBoss ? 7.0 : (isCakeBoss ? 5.0 : (isChefBoss ? 6.0 : (isJamBoss ? 5.5 : 0))),
+          zoneIdx: zi, world: z.world || 1, isBoss,
+          bossType: isDiaBoss ? 'diamond' : (isCakeBoss ? 'cupcake' : (isChefBoss ? 'chef' : (isJamBoss ? 'jam' : (isGalaxyBoss ? 'galaxy' : (isNovaBoss ? 'nova' : null))))),
+          shotCd: isDiaBoss ? 7.0 : (isCakeBoss ? 5.0 : (isChefBoss ? 6.0 : (isJamBoss ? 5.5 : (isGalaxyBoss ? 6.0 : (isNovaBoss ? 4.5 : 0))))),
           x: (z.x0 + z.x1) * 0.5, y: WORLD_H * (zi % 2 === 0 ? 0.35 : 0.65),
           homeX: (z.x0 + z.x1) * 0.5, homeY: WORLD_H * 0.5, dir: -1, spd: z.guardSpd, stun: 0, awake: false, walk: 0
         });
       }
     });
     spawns = [];
-    ZONES.forEach((z, zi) => {
+    ALL_ZONES.forEach((z, zi) => {
       if (!z.berry) return;
       if (Array.isArray(z.items) && z.items.length) {
         z.items.forEach((it) => { const sp = makeSpawn(zi, it); if (sp) spawns.push(sp); });   // 새 구역은 아이템 종류별로 하나씩
@@ -1490,7 +1644,8 @@
       incEl.textContent = `🍯 잼 끈적! ${Math.ceil(player.jamSlowTimer)}s (속도 Lv.1) · +${fmt(totalInc())}/초 · 🏡${player.base.length}/${player.maxSlots}`;
       incEl.style.color = '#f9a8d4';
     } else {
-      incEl.textContent = `+${fmt(totalInc())}/초 · ⚡Lv.${player.activeSpdLv}/${player.spdLv} · 🏡${player.base.length}/${player.maxSlots}`;
+      const rbTag = rebirthCount > 0 ? ` ×${rebirthMult().toFixed(2)}` : '';
+      incEl.textContent = `+${fmt(totalInc())}/초${rbTag} · ⚡Lv.${player.activeSpdLv}/${player.spdLv} · 🏡${player.base.length}/${player.maxSlots}`;
       incEl.style.color = '#fde047';
     }
     const c = upCost();
@@ -1506,11 +1661,17 @@
     stealBtn.classList.toggle('off', !nearTarget || !!player.carrying || player.stun > 0);
     gunBtn.classList.toggle('off', player.pistolTime <= 0 || player.pistolCd > 0 || player.stun > 0);
     bagCountEl.textContent = player.bag.length;
-    shopBtn.style.display = (!duel.active && Math.hypot(player.x - 120, player.y - 650) < 62) ? 'inline-block' : 'none';
+    const nearShop = world === 1
+      ? Math.hypot(player.x - 120, player.y - 650) < 62
+      : Math.hypot(player.x - (W2_OX + 120), player.y - 650) < 62;
+    shopBtn.style.display = (!duel.active && nearShop) ? 'inline-block' : 'none';
     gunBtn.innerHTML = player.pistolTime > 0 ? (player.pistolCd > 0 ? `🔫<br>${Math.ceil(player.pistolCd)}s` : `🔫<br>${Math.ceil(player.pistolTime)}s`) : '🔫<br>권총';
     const now = Date.now();
     Object.keys(others).forEach((k) => { if (now - (others[k].ts || 0) > 6000) delete others[k]; });
-    roomBadge.textContent = `${roomCode === 'public-plaza' ? '🌐광장' : roomCode} · ${1 + Object.keys(others).length}명`;
+    const sameWorld = Object.values(others).filter((o) => (o.world || 1) === world).length;
+    roomBadge.textContent = `${world === 2 ? '🌌2월드' : '🌍1월드'} · ${roomCode === 'public-plaza' ? '🌐광장' : roomCode} · ${1 + sameWorld}명`;
+    if (rebirthBtn) rebirthBtn.textContent = `🔁환생 ×${rebirthCount}`;
+    updatePortalUI();
   }
 
   function syncMe() {
@@ -1520,6 +1681,7 @@
       nick: myNick, lifetimeId: myLifetimeId, animal: myAnimal, outfit: myOutfit,
       x: Math.round(player.x), y: Math.round(player.y), z: Math.round(player.z || 0), dir: player.dir,
       fly: player.flying ? 1 : 0,
+      world: world, rebirth: rebirthCount,
       carrying: player.carrying ? player.carrying.img : null,
       ts: now
     }));
@@ -1532,6 +1694,116 @@
       }));
     }
   }
+
+  // ══════════════ 🔁 환생 · 🌀 2월드 포탈 ══════════════
+  function openRebirth() {
+    rbMsg.textContent = '';
+    updateRebirthModal();
+    rebirthModal.classList.remove('hidden');
+  }
+  function updateRebirthModal() {
+    const req = rebirthReq();
+    const pct = Math.max(0, Math.min(100, (player.money / req) * 100));
+    rbCountEl.textContent = `🔁 ${rebirthCount}환생`;
+    rbMultEl.textContent = `수입 배율 ×${rebirthMult().toFixed(2)} (환생마다 ×1.5 누적 · 다음 ×${Math.pow(1.5, rebirthCount + 1).toFixed(2)})`;
+    rbSpeedEl.textContent = `환생 시작 속도: ⚡Lv.${1 + rebirthCount}`;
+    rbReqEl.textContent = `다음 환생 조건: 🗲 ${fmt(req)}원 보유`;
+    rbFillEl.style.width = `${pct}%`;
+    rbHaveEl.textContent = `현재 보유: 🗲 ${fmt(player.money)}원 (${Math.floor(pct)}%)`;
+    rbPortalEl.textContent = rebirthCount >= PORTAL_NEED
+      ? `🌀 2월드 포탈: 열렸어요! (환생 ×${rebirthCount} · 필요 ×${PORTAL_NEED})`
+      : `🌀 2월드 포탈: 환생 ×${PORTAL_NEED} 필요 (현재 ${rebirthCount}/${PORTAL_NEED})`;
+    rbDoBtn.disabled = player.money < req;
+    rbDoBtn.style.opacity = player.money < req ? 0.5 : 1;
+    rbTestBtn.style.display = isAdmin ? 'inline-block' : 'none';
+    rbTpBtn.style.display = isAdmin ? 'inline-block' : 'none';
+  }
+  function doRebirth() {
+    const req = rebirthReq();
+    if (player.money < req) {
+      rbMsg.textContent = `아직 부족해요! 🗲 ${fmt(req)}원 필요 (현재 ${fmt(player.money)}원)`;
+      return;
+    }
+    const was = rebirthCount;
+    rebirthCount += 1;
+    player.money = 0;
+    player.base = world2Items(player.base);       // 🌌 2월드 아이템은 환생해도 유지
+    player.bag = world2Items(player.bag);
+    player.carrying = null;
+    player.spdLv = 1 + rebirthCount;              // 환생 시작 속도 보너스
+    player.activeSpdLv = player.spdLv;
+    if (world === 2 && rebirthCount < PORTAL_NEED) world = 1;
+    player.x = 200; player.y = 350; player.z = 0; player.vz = 0;
+    saveOnline();
+    updateUI();
+    updateRebirthModal();
+    rebirthModal.classList.add('hidden');
+    addSparks(player.x, player.y, '#c4b5fd');
+    addFloat(player.x, player.y - 64, `🔁 ${rebirthCount}환생! 수입 ×${rebirthMult().toFixed(2)}`, '#e9d5ff');
+    if (was + 1 === PORTAL_NEED) addFloat(player.x, player.y - 92, '🌀 2월드 포탈이 열렸어요! (하얀 자유 건축 구역)', '#a5f3fc');
+  }
+  function tryEnterWorld2() {
+    if (world === 2) return;
+    if (rebirthCount < PORTAL_NEED) {
+      addFloat(player.x, player.y - 62, `🌀 환생 ×${PORTAL_NEED} 달성 시 입장 가능! (현재 ${rebirthCount}/${PORTAL_NEED})`, '#fde047');
+      return;
+    }
+    world = 2;
+    player.x = W2_SPAWN.x; player.y = W2_SPAWN.y; player.z = 0; player.vz = 0; player.carrying = null;
+    cam.x = W2_SPAWN.x - W * 0.42;
+    cam.y = Math.max(0, Math.min(WORLD_H - H, W2_SPAWN.y - H * 0.5));
+    saveOnline();
+    addSparks(player.x, player.y, '#a5f3fc');
+    addFloat(player.x, player.y - 62, '🌌 2월드 도착! 별빛 딸기를 은하수 기지로!', '#c4b5fd');
+    updateUI();
+  }
+  function exitToWorld1() {
+    if (world === 1) return;
+    world = 1;
+    player.x = PORTAL_W1.x; player.y = PORTAL_W1.y + 74; player.z = 0; player.vz = 0; player.carrying = null;
+    cam.x = PORTAL_W1.x - W * 0.42;
+    cam.y = Math.max(-MW_OUT, Math.min(WORLD_H + MW_OUT - H, player.y - H * 0.5));
+    saveOnline();
+    addSparks(player.x, player.y, '#a5f3fc');
+    addFloat(player.x, player.y - 62, '🌍 1월드로 돌아왔어요', '#86efac');
+    updateUI();
+  }
+  function updatePortalUI() {
+    if (!portalBtn) return;
+    let near = 0;
+    if (!duel.active) {
+      if (world === 1 && Math.hypot(player.x - PORTAL_W1.x, player.y - PORTAL_W1.y) < 78) near = 1;
+      else if (world === 2 && Math.hypot(player.x - PORTAL_W2.x, player.y - PORTAL_W2.y) < 78) near = 2;
+    }
+    if (!near) { portalBtn.style.display = 'none'; return; }
+    portalBtn.style.display = 'inline-block';
+    if (near === 1) {
+      const open = rebirthCount >= PORTAL_NEED;
+      portalBtn.textContent = open ? '🌀 2월드 입장!' : `🌀 2월드 포탈 (환생 ×${PORTAL_NEED} 필요 · 현재 ${rebirthCount}/${PORTAL_NEED})`;
+      portalBtn.style.background = open ? 'linear-gradient(135deg,#a855f7,#22d3ee)' : 'linear-gradient(135deg,#475569,#1e293b)';
+    } else {
+      portalBtn.textContent = '🌀 1월드 귀환';
+      portalBtn.style.background = 'linear-gradient(135deg,#0ea5e9,#1d4ed8)';
+    }
+  }
+  if (rebirthBtn) rebirthBtn.onclick = openRebirth;
+  if (rbCloseBtn) rbCloseBtn.onclick = () => rebirthModal.classList.add('hidden');
+  if (rbDoBtn) rbDoBtn.onclick = doRebirth;
+  if (portalBtn) portalBtn.onclick = () => { if (world === 2) exitToWorld1(); else tryEnterWorld2(); };
+  if (rbTestBtn) rbTestBtn.onclick = () => {       // 🛠 제작자 테스트 — 다음 환생 조건만큼 돈을 채운다
+    player.money = Math.max(player.money, rebirthReq());
+    saveOnline(); updateUI(); updateRebirthModal();
+    rbMsg.textContent = '🛠 테스트: 환생 조건 금액을 채웠어요. 이제 [🔁 환생하기]를 눌러 보세요.';
+  };
+  if (rbTpBtn) rbTpBtn.onclick = () => {           // 🛠 제작자 테스트 — 1월드 포탈 앞으로 이동
+    if (world !== 1) { world = 1; }
+    player.x = PORTAL_W1.x; player.y = PORTAL_W1.y + 74; player.z = 0; player.vz = 0;
+    cam.x = PORTAL_W1.x - W * 0.42;
+    cam.y = Math.max(-MW_OUT, Math.min(WORLD_H + MW_OUT - H, player.y - H * 0.5));
+    saveOnline(); updateUI();
+    rebirthModal.classList.add('hidden');
+    addFloat(player.x, player.y - 62, '🛠 테스트: 2월드 포탈 앞으로 이동!', '#93c5fd');
+  };
 
   function exitDuel() {
     if (!duel.active) return;
@@ -1692,8 +1964,8 @@
       secAccum -= 1;
       player.money += totalInc();
       saveOnline();
-      const berryZones = ZONES.map((z, idx) => ({ z, idx })).filter((o) => o.z.berry);
-      if (spawns.length < 28) {
+      const berryZones = ALL_ZONES.map((z, idx) => ({ z, idx })).filter((o) => o.z.berry && (o.z.world || 1) === world);
+      if (berryZones.length && spawns.filter((s) => (s.world || 1) === world).length < 16) {
         const pick = berryZones[Math.floor(Math.random() * berryZones.length)];
         const sp = makeSpawn(pick.idx);
         if (sp) spawns.push(sp);
@@ -1736,15 +2008,19 @@
       player.walk += dt * 14;
     } else player.walk = 0;
 
-    const targetCamX = Math.max(-WHITE_W, Math.min(WORLD_W + MW_OUT - W, player.x - W * 0.42));
-    const targetCamY = Math.max(-MW_OUT, Math.min(WORLD_H + MW_OUT - H, player.y - H * 0.5));
+    const targetCamX = world === 2
+      ? Math.max(W2_OX - 30, Math.min(W2_OX + W2_W + 30 - W, player.x - W * 0.42))
+      : Math.max(-WHITE_W, Math.min(WORLD_W + MW_OUT - W, player.x - W * 0.42));
+    const targetCamY = world === 2
+      ? Math.max(0, Math.min(WORLD_H - H, player.y - H * 0.5))
+      : Math.max(-MW_OUT, Math.min(WORLD_H + MW_OUT - H, player.y - H * 0.5));
     cam.x += (targetCamX - cam.x) * Math.min(1, dt * 8);
     cam.y += (targetCamY - cam.y) * Math.min(1, dt * 8);
 
     nearTarget = null;
     if (!player.carrying && player.stun <= 0) {
       let best = 90;
-      spawns.forEach((s) => { const d = Math.hypot(s.x - player.x, s.y - player.y); if (d < best) { best = d; nearTarget = s; } });
+      spawns.forEach((s) => { if ((s.world || 1) !== world) return; const d = Math.hypot(s.x - player.x, s.y - player.y); if (d < best) { best = d; nearTarget = s; } });
     }
 
     if (holdingSteal && nearTarget && !player.carrying && player.stun <= 0) {
@@ -1771,12 +2047,13 @@
         if (got.inc > player.base[0].inc) player.base[0] = got;
       }
       dexRegister(got);
-      player.money += got.inc * 2;
+      player.money += got.inc * 2 * rebirthMult();
       addSparks(player.x, player.y, '#4ade80');
-      addFloat(player.x, player.y - 45, `${got.name} 등록! +${fmt(got.inc)}/초`, '#4ade80');
+      addFloat(player.x, player.y - 45, `${got.name} 등록! +${fmt(got.inc * rebirthMult())}/초`, '#4ade80');
     }
 
     guards.forEach((g) => {
+      if ((g.world || 1) !== world) return;          // 다른 월드 수호자는 이 월드에서 움직이지 않는다
       if (g.stun > 0) { g.stun = Math.max(0, g.stun - dt); return; }
       if (g.isBoss) {
         g.shotCd = Math.max(0, g.shotCd - dt);
@@ -1795,6 +2072,14 @@
             // 🍯 잼 마스터 — 잼 방울 세례(맞으면 잼을 놓친다)
             telegraphs.push({ kind: 'jam', g, tx: player.x, ty: player.y, sx: g.x, sy: g.y - 26, timer: 0.95 });
             g.shotCd = 5.5;
+          } else if (g.bossType === 'galaxy') {
+            // 🌌 은하수 수호자 — 별빛 미사일
+            telegraphs.push({ kind: 'missile', g, tx: player.x, ty: player.y, sx: g.x, sy: g.y - 26, timer: 0.85 });
+            g.shotCd = 6.0;
+          } else if (g.bossType === 'nova' && player.carrying && CROWN_IMGS.includes(player.carrying.img)) {
+            // 💫 초신성 수호자 — 별의 세례(맞으면 왕관을 놓친다)
+            telegraphs.push({ kind: 'cream', g, tx: player.x, ty: player.y, sx: g.x, sy: g.y - 26, timer: 0.9 });
+            g.shotCd = 4.5;
           }
         }
       }
@@ -1927,6 +2212,14 @@
     jamTraps = jamTraps.filter((t) => (t.life -= dt) > 0);
     floats = floats.filter((f) => { f.y -= 30 * dt; f.life -= dt; return f.life > 0; });
     sparks = sparks.filter((s) => { s.x += s.vx * dt; s.y += s.vy * dt; s.life -= dt; return s.life > 0; });
+
+    // 🌀 2월드 포탈 — 발판을 밟고 있으면 안내(입장은 아래 버튼)
+    portalHintCd = Math.max(0, portalHintCd - dt);
+    if (world === 1 && Math.hypot(player.x - PORTAL_W1.x, player.y - PORTAL_W1.y) < 44 && portalHintCd <= 0) {
+      portalHintCd = 4.5;
+      if (rebirthCount < PORTAL_NEED) addFloat(player.x, player.y - 62, `🌀 2월드 포탈 — 환생 ×2 달성 시 입장! (현재 ${rebirthCount}/2)`, '#fde047');
+      else addFloat(player.x, player.y - 62, '🌀 2월드 포탈 — 아래 버튼으로 입장!', '#e9d5ff');
+    }
     updateUI();
     draw();
     requestAnimationFrame(step);
@@ -1996,7 +2289,9 @@
       milk_pink:    { body: '#fbcfe8', cap: '#f43f5e', glow: 'rgba(244,63,94,0.35)' },
       milk_emerald: { body: '#6ee7b7', cap: '#059669', glow: 'rgba(16,185,129,0.4)' },
       milk_gold:    { body: '#fde047', cap: '#d97706', glow: 'rgba(250,204,21,0.5)' },
-      milk_diamond: { body: '#a5f3fc', cap: '#0284c7', glow: 'rgba(34,211,238,0.6)' }
+      milk_diamond: { body: '#a5f3fc', cap: '#0284c7', glow: 'rgba(34,211,238,0.6)' },
+      milk_galaxy:    { body: '#c4b5fd', cap: '#7c3aed', glow: 'rgba(167,139,250,0.6)' },
+      milk_deepspace: { body: '#818cf8', cap: '#1e1b4b', glow: 'rgba(99,102,241,0.65)' }
     }[kind];
     if (!pal) return;
     ctx.save(); ctx.translate(x, y - bob);
@@ -2007,7 +2302,65 @@
     ctx.fillStyle = pal.body; ctx.beginPath(); ctx.roundRect(-11, -24, 22, 20, 5); ctx.fill();
     ctx.fillStyle = pal.cap; ctx.beginPath(); ctx.roundRect(-8, -42, 16, 9, 3); ctx.fill(); ctx.stroke();
     ctx.font = '14px sans-serif'; ctx.textAlign = 'center';
-    ctx.fillText(kind === 'milk_diamond' ? '💎' : (kind === 'milk_gold' ? '👑' : '🍓'), 0, -10);
+    ctx.fillText(kind === 'milk_diamond' ? '💎' : (kind === 'milk_gold' ? '👑' : (kind === 'milk_galaxy' ? '🌌' : (kind === 'milk_deepspace' ? '✨' : '🍓'))), 0, -10);
+    ctx.restore();
+  }
+
+  // ══════════════ 🌌 2월드 아이템 (별빛 딸기 · 왕관) ══════════════
+  function drawStarBerry(x, y, size, kind, bob = 0) {
+    ctx.save(); ctx.translate(x, y - bob);
+    const s = size / 48; ctx.scale(s, s);
+    const pal = {
+      star_berry:   { body: '#a78bfa', edge: '#6d28d9', glow: 'rgba(167,139,250,0.55)', mark: '⭐' },
+      meteor_berry: { body: '#38bdf8', edge: '#0369a1', glow: 'rgba(56,189,248,0.55)', mark: '💫' },
+      comet_berry:  { body: '#f0abfc', edge: '#a21caf', glow: 'rgba(240,171,252,0.60)', mark: '🌠' }
+    }[kind];
+    if (!pal) { ctx.restore(); return; }
+    ctx.fillStyle = pal.glow;
+    ctx.beginPath(); ctx.arc(0, -8, 24, 0, Math.PI * 2); ctx.fill();
+    // 별 모양 몸통
+    ctx.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const a = -Math.PI / 2 + i * Math.PI / 5;
+      const r = i % 2 === 0 ? 18 : 8.5;
+      const px = Math.cos(a) * r, py = Math.sin(a) * r - 8;
+      if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    const g = ctx.createRadialGradient(-3, -14, 3, 0, -8, 20);
+    g.addColorStop(0, '#ffffff'); g.addColorStop(0.45, pal.body); g.addColorStop(1, pal.edge);
+    ctx.fillStyle = g; ctx.fill();
+    ctx.strokeStyle = pal.edge; ctx.lineWidth = 2; ctx.stroke();
+    // 꼭지
+    ctx.strokeStyle = '#4ade80'; ctx.lineWidth = 2.4; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(0, -24); ctx.lineTo(2, -30); ctx.stroke();
+    ctx.font = '11px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText(pal.mark, 0, -1);
+    ctx.fillStyle = 'rgba(255,255,255,0.9)';
+    [[-16, -18, 1.8], [15, -14, 1.5], [-9, 7, 1.4]].forEach(([px, py, r]) => { ctx.beginPath(); ctx.arc(px, py, r, 0, Math.PI * 2); ctx.fill(); });
+    ctx.restore();
+  }
+
+  function drawCrownItem(x, y, size, kind, bob = 0) {
+    ctx.save(); ctx.translate(x, y - bob);
+    const s = size / 48; ctx.scale(s, s);
+    const gold = kind === 'galaxy_crown';
+    ctx.fillStyle = gold ? 'rgba(250,204,21,0.62)' : 'rgba(196,181,253,0.62)';
+    ctx.beginPath(); ctx.arc(0, -10, 26, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(-20, 12); ctx.lineTo(-20, -10); ctx.lineTo(-10, -1); ctx.lineTo(0, -16);
+    ctx.lineTo(10, -1); ctx.lineTo(20, -10); ctx.lineTo(20, 12); ctx.closePath();
+    const g = ctx.createLinearGradient(0, -16, 0, 12);
+    if (gold) { g.addColorStop(0, '#fef08a'); g.addColorStop(0.55, '#f59e0b'); g.addColorStop(1, '#b45309'); }
+    else { g.addColorStop(0, '#f5f3ff'); g.addColorStop(0.55, '#c4b5fd'); g.addColorStop(1, '#7c3aed'); }
+    ctx.fillStyle = g; ctx.fill();
+    ctx.strokeStyle = gold ? '#92400e' : '#4c1d95'; ctx.lineWidth = 2; ctx.stroke();
+    ctx.fillStyle = gold ? '#e11d48' : '#22d3ee';
+    ctx.beginPath(); ctx.arc(0, 4, 3.2, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(-12, 6, 2.2, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(12, 6, 2.2, 0, Math.PI * 2); ctx.fill();
+    ctx.font = '11px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText(gold ? '✨' : '💫', 0, -20);
     ctx.restore();
   }
 
@@ -2107,6 +2460,8 @@
     if (imgKey === 'cupcake') drawCupcake(x, y, size, bob);
     else if (CAKE_IMGS.includes(imgKey)) drawCakeItem(x, y, size, imgKey, bob);
     else if (JAM_IMGS.includes(imgKey)) drawJamJar(x, y, size, imgKey, bob);
+    else if (STAR_IMGS.includes(imgKey)) drawStarBerry(x, y, size, imgKey, bob);
+    else if (CROWN_IMGS.includes(imgKey)) drawCrownItem(x, y, size, imgKey, bob);
     else if (imgKey.startsWith('milk_')) drawMilkBottle(x, y, size, imgKey, bob);
     else drawSprite(imgs[imgKey], x, y, size, 1, bob);
   }
@@ -2402,30 +2757,209 @@
     ctx.restore();
   }
 
+  // ══════════════ 🌀 2월드 배경 · 포탈 ══════════════
+  function drawSpaceBackground() {
+    const x0 = cam.x - 60, y0 = cam.y - 120, w = W + 120, h = H + 240;
+    const g = ctx.createLinearGradient(0, y0, 0, y0 + h);
+    g.addColorStop(0, '#0b0425'); g.addColorStop(0.5, '#1b1145'); g.addColorStop(1, '#0a1a3f');
+    ctx.fillStyle = g; ctx.fillRect(x0, y0, w, h);
+    // 성운
+    [[W2_OX + 420, 210, 'rgba(139,92,246,0.22)'], [W2_OX + 1180, 500, 'rgba(56,189,248,0.16)'], [W2_OX + 1900, 190, 'rgba(236,72,153,0.16)']].forEach(([nx, ny, col]) => {
+      if (nx + 340 < cam.x || nx - 340 > cam.x + W) return;
+      const ng = ctx.createRadialGradient(nx, ny, 10, nx, ny, 340);
+      ng.addColorStop(0, col); ng.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = ng; ctx.beginPath(); ctx.arc(nx, ny, 340, 0, Math.PI * 2); ctx.fill();
+    });
+    // 별
+    const t = performance.now() / 700;
+    for (let i = 0; i < 260; i++) {
+      const sx = W2_OX - 140 + ((i * 137.5) % (W2_W + 280));
+      const sy = 6 + ((i * 91.7) % (WORLD_H + 30));
+      if (sx < cam.x - 30 || sx > cam.x + W + 30 || sy < cam.y - 30 || sy > cam.y + H + 30) continue;
+      ctx.globalAlpha = 0.35 + 0.6 * (0.5 + 0.5 * Math.sin(t + i));
+      ctx.fillStyle = i % 7 === 0 ? '#a5b4fc' : (i % 5 === 0 ? '#fbcfe8' : '#ffffff');
+      ctx.beginPath(); ctx.arc(sx, sy, i % 11 === 0 ? 2.6 : 1.5, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function drawGalaxyZoneBg(z, tile) {
+    const grad = ctx.createLinearGradient(z.x0, 0, z.x0, WORLD_H);
+    grad.addColorStop(0, z.bg1); grad.addColorStop(1, z.bg2);
+    ctx.fillStyle = grad; ctx.fillRect(z.x0, 0, z.x1 - z.x0, WORLD_H);
+    ctx.save();
+    ctx.beginPath(); ctx.rect(z.x0, 0, z.x1 - z.x0, WORLD_H); ctx.clip();
+    // 은하수 띠
+    const t = performance.now() / 1000;
+    for (let k = 0; k < 3; k++) {
+      ctx.globalAlpha = 0.20 - k * 0.05;
+      ctx.fillStyle = k === 0 ? '#a78bfa' : (k === 1 ? '#38bdf8' : '#f472b6');
+      ctx.beginPath();
+      ctx.ellipse((z.x0 + z.x1) / 2, WORLD_H * 0.5 + k * 46, (z.x1 - z.x0) * 0.6, 130 + k * 34, -0.14, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    // 바닥 별가루
+    for (let i = 0; i < 110; i++) {
+      const sx = z.x0 + 12 + ((i * 71.3) % Math.max(1, z.x1 - z.x0 - 24));
+      const sy = 30 + ((i * 53.9) % (WORLD_H - 60));
+      ctx.globalAlpha = 0.22 + 0.45 * (0.5 + 0.5 * Math.sin(t * 1.6 + i));
+      ctx.fillStyle = i % 4 === 0 ? '#f0abfc' : '#e0e7ff';
+      ctx.beginPath(); ctx.arc(sx, sy, 1.8, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    ctx.restore();
+    // 위·아래 발광 테두리
+    ctx.fillStyle = 'rgba(196,181,253,0.22)';
+    ctx.fillRect(z.x0, 0, z.x1 - z.x0, 10);
+    ctx.fillRect(z.x0, WORLD_H - 10, z.x1 - z.x0, 10);
+  }
+
+  // 🌀 포탈 발판 (1·2월드 공용) — 열렸을 때만 빛이 돈다
+  function drawPortalPad(x, y, open, title, sub) {
+    const t = performance.now() / 1000;
+    const R = 46;
+    const pulse = 0.5 + 0.5 * Math.sin(t * 2.2);
+    ctx.save();
+    ctx.translate(x, y);
+    const glow = ctx.createRadialGradient(0, 0, 6, 0, 0, R * 2.3);
+    if (open) {
+      glow.addColorStop(0, 'rgba(196,181,253,0.95)');
+      glow.addColorStop(0.45, 'rgba(99,102,241,0.42)');
+      glow.addColorStop(1, 'rgba(56,189,248,0)');
+    } else {
+      glow.addColorStop(0, 'rgba(148,163,184,0.55)');
+      glow.addColorStop(0.5, 'rgba(100,116,139,0.22)');
+      glow.addColorStop(1, 'rgba(71,85,105,0)');
+    }
+    ctx.globalAlpha = 0.55 + 0.35 * pulse;
+    ctx.fillStyle = glow;
+    ctx.beginPath(); ctx.ellipse(0, 0, R * 2.3, R * 1.55, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.globalAlpha = 1;
+    // 발판
+    ctx.fillStyle = open ? 'rgba(76,29,149,0.78)' : 'rgba(51,65,85,0.78)';
+    ctx.strokeStyle = open ? '#c4b5fd' : '#94a3b8'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.ellipse(0, 0, R, R * 0.58, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    // 회전하는 소용돌이 링
+    for (let ring = 0; ring < 2; ring++) {
+      ctx.save();
+      ctx.rotate(t * (ring ? -1.1 : 1.5) + ring);
+      ctx.strokeStyle = open ? (ring ? 'rgba(56,189,248,0.9)' : 'rgba(233,213,255,0.95)') : 'rgba(148,163,184,0.55)';
+      ctx.lineWidth = ring ? 3 : 4;
+      ctx.setLineDash(ring ? [10, 9] : [16, 12]);
+      ctx.beginPath(); ctx.ellipse(0, 0, R * (0.8 - ring * 0.2), R * 0.46 * (0.8 - ring * 0.2), 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+    }
+    ctx.setLineDash([]);
+    // 가운데 표시
+    ctx.textAlign = 'center';
+    ctx.font = '26px sans-serif';
+    ctx.fillStyle = open ? '#f5f3ff' : '#e2e8f0';
+    ctx.fillText(open ? '🌀' : '🔒', 0, 9);
+    // 떠 있는 별가루
+    if (open) {
+      for (let i = 0; i < 6; i++) {
+        const a = t * 1.6 + i * 1.047;
+        const rr = R * (0.6 + 0.14 * Math.sin(t * 2 + i));
+        ctx.globalAlpha = 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(t * 3 + i));
+        ctx.fillStyle = '#e9d5ff';
+        ctx.beginPath(); ctx.arc(Math.cos(a) * rr, Math.sin(a) * rr * 0.5 - 10 - 9 * Math.sin(t * 2 + i), 2.4, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    }
+    // 라벨판
+    ctx.font = 'bold 15px sans-serif';
+    const w1 = ctx.measureText(title).width;
+    ctx.font = 'bold 11px sans-serif';
+    const w2 = ctx.measureText(sub).width;
+    const bw = Math.max(w1, w2) + 30, bh = 48, by = -104;
+    ctx.fillStyle = open ? 'rgba(76,29,149,0.93)' : 'rgba(30,41,59,0.93)';
+    ctx.strokeStyle = open ? '#c4b5fd' : '#94a3b8'; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.roundRect(-bw / 2, by, bw, bh, 12); ctx.fill(); ctx.stroke();
+    ctx.textAlign = 'center';
+    ctx.fillStyle = open ? '#f5f3ff' : '#e2e8f0';
+    ctx.font = 'bold 15px sans-serif'; ctx.fillText(title, 0, by + 21);
+    ctx.fillStyle = open ? '#a7f3d0' : '#fde047';
+    ctx.font = 'bold 11px sans-serif'; ctx.fillText(sub, 0, by + 38);
+    ctx.strokeStyle = open ? 'rgba(196,181,253,0.8)' : 'rgba(148,163,184,0.8)';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.moveTo(0, by + bh); ctx.lineTo(0, -R * 0.45); ctx.stroke();
+    ctx.restore();
+  }
+
+  // 💡 기지 진열장 — ox 만큼 옮겨 그린다(1월드 0 · 2월드 W2_OX)
+  function drawBaseAt(ox, cosmic) {
+    ctx.fillStyle = player.maxSlots > 8 ? 'rgba(217, 119, 6, 0.28)' : (cosmic ? 'rgba(139,92,246,0.20)' : 'rgba(0, 0, 0, 0.14)');
+    ctx.strokeStyle = player.maxSlots > 8 ? '#f59e0b' : (cosmic ? 'rgba(196,181,253,0.55)' : 'rgba(255,255,255,0.25)');
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.roundRect(ox + 22, 72, 376, 254, 12); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#fef3c7'; ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'left';
+    ctx.fillText(player.maxSlots > 8 ? '🏠 2층 (8칸)' : '🔒 2층 (9칸부터 해금)', ox + 30, 88);
+
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
+    ctx.strokeStyle = cosmic ? 'rgba(196,181,253,0.5)' : 'rgba(255,255,255,0.35)';
+    ctx.beginPath(); ctx.roundRect(ox + 22, 362, 376, 254, 12); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = cosmic ? '#e9d5ff' : '#fff';
+    ctx.fillText(cosmic ? '🌌 1층 (8칸) · 2월드 아이템은 환생해도 유지' : '🏡 1층 (8칸)', ox + 30, 378);
+
+    for (let i = 0; i < player.maxSlots; i++) {
+      const is2F = i >= 8;
+      const idx = is2F ? (i - 8) : i;
+      const bx = ox + 66 + (idx % 4) * 92;
+      const by = (is2F ? 120 : 410) + Math.floor(idx / 4) * 120;
+      ctx.fillStyle = 'rgba(255,255,255,0.45)';
+      ctx.beginPath(); ctx.ellipse(bx, by + 6, 22, 10, 0, 0, Math.PI * 2); ctx.fill();
+      if (player.base[i]) drawItem(player.base[i].img, bx, by, 42);
+    }
+  }
+
+  // 🏪 상점 (1월드 딸기 상점 · 2월드 은하수 상점)
+  function drawStrawberryShop(ox, cosmic) {
+    ctx.fillStyle = cosmic ? '#3b0764' : '#065f46';
+    ctx.strokeStyle = cosmic ? '#c4b5fd' : '#34d399';
+    ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.roundRect(ox + 62, 622, 116, 54, 12); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = cosmic ? '#a855f7' : '#ef4444';
+    for (let sx = ox + 66; sx < ox + 172; sx += 18) ctx.fillRect(sx, 622, 10, 10);
+    ctx.font = 'bold 13px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillStyle = cosmic ? '#e9d5ff' : '#fef08a';
+    ctx.fillText(cosmic ? '🌌 은하수 상점' : '🏪 딸기 상점', ox + 120, 654);
+    ctx.font = 'bold 10px sans-serif';
+    ctx.fillStyle = cosmic ? '#ddd6fe' : '#a7f3d0';
+    ctx.fillText('가까이 오면 판매!', ox + 120, 669);
+  }
+
   function draw() {
     ctx.clearRect(0, 0, W, H);
     ctx.save(); ctx.translate(-cam.x, -cam.y);
 
-    // 🌾 맵 바깥 들판 (테두리 벽을 허물면 이쪽으로 걸어 나갈 수 있음)
-    ctx.fillStyle = '#1f3320';
-    ctx.fillRect(cam.x - 40, cam.y - MWALL_RISE - 90, W + 80, H + MWALL_RISE + 220);
-    ctx.font = '24px sans-serif'; ctx.textAlign = 'center';
-    for (let gy = Math.floor((cam.y - 96) / 96); gy <= Math.ceil((cam.y + H + 96) / 96); gy++) {
-      for (let gx = Math.floor((cam.x - 96) / 96); gx <= Math.ceil((cam.x + W + 96) / 96); gx++) {
-        const dx = gx * 96 + 30, dy = gy * 96 + 46;
-        if (dx >= -BTILE && dx <= WORLD_W + BTILE && dy >= -BTILE && dy <= WORLD_H + BTILE) continue;
-        if (((gx * 3 + gy * 5) % 4 + 4) % 4 !== 0) continue;
-        ctx.globalAlpha = 0.5;
-        ctx.fillText(((gx + gy) % 3 === 0) ? '🌲' : '🌾', dx, dy);
-        ctx.globalAlpha = 1;
+    if (world === 2) {
+      drawSpaceBackground();
+    } else {
+      // 🌾 맵 바깥 들판 (테두리 벽을 허물면 이쪽으로 걸어 나갈 수 있음)
+      ctx.fillStyle = '#1f3320';
+      ctx.fillRect(cam.x - 40, cam.y - MWALL_RISE - 90, W + 80, H + MWALL_RISE + 220);
+      ctx.font = '24px sans-serif'; ctx.textAlign = 'center';
+      for (let gy = Math.floor((cam.y - 96) / 96); gy <= Math.ceil((cam.y + H + 96) / 96); gy++) {
+        for (let gx = Math.floor((cam.x - 96) / 96); gx <= Math.ceil((cam.x + W + 96) / 96); gx++) {
+          const dx = gx * 96 + 30, dy = gy * 96 + 46;
+          if (dx >= -BTILE && dx <= WORLD_W + BTILE && dy >= -BTILE && dy <= WORLD_H + BTILE) continue;
+          if (((gx * 3 + gy * 5) % 4 + 4) % 4 !== 0) continue;
+          ctx.globalAlpha = 0.5;
+          ctx.fillText(((gx + gy) % 3 === 0) ? '🌲' : '🌾', dx, dy);
+          ctx.globalAlpha = 1;
+        }
       }
+
+      drawWhiteLand();
     }
 
-    drawWhiteLand();
-
     const tile = 64;
-    ZONES.forEach((z) => {
-      if (z.cake) {
+    ALL_ZONES.forEach((z) => {
+      if ((z.world || 1) !== world) return;
+      if (z.world === 2) {
+        drawGalaxyZoneBg(z, tile);
+      } else if (z.cake) {
         drawCakeZoneBg(z, tile);
       } else if (z.jam) {
         drawJamZoneBg(z, tile);
@@ -2475,59 +3009,39 @@
       ctx.fillStyle = 'rgba(255,255,255,0.88)';
       ctx.strokeStyle = 'rgba(0,0,0,0.65)'; ctx.lineWidth = 3;
       ctx.font = 'bold 14px sans-serif'; ctx.textAlign = 'left';
-      const zLabel = (z.cake || z.jam) ? `${z.name} (최고 +${fmt(zoneMaxInc(z))}/초)` : (z.inc ? `${z.name} (+${fmt(z.inc)}/초)` : z.name);
+      const zLabel = (z.cake || z.jam || Array.isArray(z.items)) ? `${z.name} (최고 +${fmt(zoneMaxInc(z))}/초)` : (z.inc ? `${z.name} (+${fmt(z.inc)}/초)` : z.name);
       ctx.strokeText(zLabel, z.x0 + 14, 34); ctx.fillText(zLabel, z.x0 + 14, 34);
     });
 
-    drawMapWalls('back');
-    ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 8;
-    ctx.beginPath(); ctx.moveTo(SAFE_X, 18); ctx.lineTo(SAFE_X, WORLD_H - 18); ctx.stroke();
+    if (world === 1) {
+      drawMapWalls('back');
+      ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 8;
+      ctx.beginPath(); ctx.moveTo(SAFE_X, 18); ctx.lineTo(SAFE_X, WORLD_H - 18); ctx.stroke();
 
-    // 기지 초록색 텔레포트 발판
-    const tBob = Math.sin(performance.now() / 280) * 4;
-    ctx.fillStyle = 'rgba(34, 197, 94, 0.35)';
-    ctx.beginPath(); ctx.arc(350, 350, 42 + tBob, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#22c55e'; ctx.strokeStyle = '#bbf7d0'; ctx.lineWidth = 3.5;
-    ctx.beginPath(); ctx.arc(350, 350, 32, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#15803d';
-    ctx.beginPath(); ctx.arc(350, 350, 16, 0, Math.PI * 2); ctx.fill();
-    ctx.font = 'bold 13px sans-serif'; ctx.textAlign = 'center';
-    ctx.fillStyle = '#fef08a'; ctx.strokeStyle = 'rgba(0,0,0,0.7)'; ctx.lineWidth = 3;
-    ctx.strokeText('🌀 다리 결투장', 350, 305);
-    ctx.fillText('🌀 다리 결투장', 350, 305);
+      // 기지 초록색 텔레포트 발판
+      const tBob = Math.sin(performance.now() / 280) * 4;
+      ctx.fillStyle = 'rgba(34, 197, 94, 0.35)';
+      ctx.beginPath(); ctx.arc(350, 350, 42 + tBob, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#22c55e'; ctx.strokeStyle = '#bbf7d0'; ctx.lineWidth = 3.5;
+      ctx.beginPath(); ctx.arc(350, 350, 32, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#15803d';
+      ctx.beginPath(); ctx.arc(350, 350, 16, 0, Math.PI * 2); ctx.fill();
+      ctx.font = 'bold 13px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillStyle = '#fef08a'; ctx.strokeStyle = 'rgba(0,0,0,0.7)'; ctx.lineWidth = 3;
+      ctx.strokeText('🌀 다리 결투장', 350, 305);
+      ctx.fillText('🌀 다리 결투장', 350, 305);
 
-    // 🏪 기지 딸기 상점
-    ctx.fillStyle = '#065f46'; ctx.strokeStyle = '#34d399'; ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.roundRect(62, 622, 116, 54, 12); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#ef4444';
-    for (let sx = 66; sx < 172; sx += 18) ctx.fillRect(sx, 622, 10, 10);
-    ctx.font = 'bold 13px sans-serif'; ctx.textAlign = 'center';
-    ctx.fillStyle = '#fef08a'; ctx.fillText('🏪 딸기 상점', 120, 654);
-    ctx.font = 'bold 10px sans-serif'; ctx.fillStyle = '#a7f3d0';
-    ctx.fillText('가까이 오면 판매!', 120, 669);
+      drawStrawberryShop(0, false);
+      drawBaseAt(0, false);
 
-    // 기지 2층(위 8칸) / 1층(아래 8칸)
-    ctx.fillStyle = player.maxSlots > 8 ? 'rgba(217, 119, 6, 0.28)' : 'rgba(0, 0, 0, 0.14)';
-    ctx.strokeStyle = player.maxSlots > 8 ? '#f59e0b' : 'rgba(255,255,255,0.25)';
-    ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.roundRect(22, 72, 376, 254, 12); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#fef3c7'; ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'left';
-    ctx.fillText(player.maxSlots > 8 ? '🏠 2층 (8칸)' : '🔒 2층 (9칸부터 해금)', 30, 88);
-
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
-    ctx.strokeStyle = 'rgba(255,255,255,0.35)';
-    ctx.beginPath(); ctx.roundRect(22, 362, 376, 254, 12); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#fff';
-    ctx.fillText('🏡 1층 (8칸)', 30, 378);
-
-    for (let i = 0; i < player.maxSlots; i++) {
-      const is2F = i >= 8;
-      const idx = is2F ? (i - 8) : i;
-      const bx = 66 + (idx % 4) * 92;
-      const by = (is2F ? 120 : 410) + Math.floor(idx / 4) * 120;
-      ctx.fillStyle = 'rgba(255,255,255,0.45)';
-      ctx.beginPath(); ctx.ellipse(bx, by + 6, 22, 10, 0, 0, Math.PI * 2); ctx.fill();
-      if (player.base[i]) drawItem(player.base[i].img, bx, by, 42);
+      // 🌀 2월드 포탈 — 하얀 자유 건축 구역 가운데 (환생 ×2 개방)
+      drawPortalPad(PORTAL_W1.x, PORTAL_W1.y, rebirthCount >= PORTAL_NEED, '🌀 2월드 포탈',
+        rebirthCount >= PORTAL_NEED ? '밟고 🌀2월드 입장!' : `환생 ×${PORTAL_NEED} 필요 (현재 ${rebirthCount}/${PORTAL_NEED})`);
+    } else {
+      // 🌌 2월드 — 은하수 기지 · 은하수 상점 · 1월드 귀환 포탈
+      drawBaseAt(W2_OX, true);
+      drawStrawberryShop(W2_OX, true);
+      drawPortalPad(PORTAL_W2.x, PORTAL_W2.y, true, '🌀 1월드 귀환 포탈', '밟고 🌍1월드로 돌아가기');
     }
 
 
@@ -2581,7 +3095,7 @@
 
     const drawables = [];
     // 🪵 설치된 블럭 (앞쪽 행이 뒤를 덮도록 gy 순서로)
-    if (blocks.length) {
+    if (blocks.length && world === 1) {
       const vL = cam.x - BTILE, vR = cam.x + W + BTILE;
       const vT = cam.y - BTILE * 2, vB = cam.y + H + BTILE;
       blocks
@@ -2589,12 +3103,12 @@
         .sort((a, b) => (a.gy - b.gy) || (a.gx - b.gx))
         .forEach((b) => drawBlockCell(b.gx, b.gy, b));
     }
-    if (isAdmin && buildMode && !duel.active) {
+    if (isAdmin && buildMode && !duel.active && world === 1) {
       drawBuildGhost(Math.floor(player.x / BTILE) + player.dir, Math.floor(player.y / BTILE));
     }
-    spawns.forEach((s) => drawables.push({ kind: 'berry', y: s.y, x: s.x, data: s }));
-    guards.forEach((g) => drawables.push({ kind: 'guard', y: g.y, x: g.x, data: g }));
-    Object.values(others).forEach((o) => drawables.push({ kind: 'other', y: o.y, x: o.x, data: o }));
+    spawns.forEach((s) => { if ((s.world || 1) === world) drawables.push({ kind: 'berry', y: s.y, x: s.x, data: s }); });
+    guards.forEach((g) => { if ((g.world || 1) === world) drawables.push({ kind: 'guard', y: g.y, x: g.x, data: g }); });
+    Object.values(others).forEach((o) => { if ((o.world || 1) === world) drawables.push({ kind: 'other', y: o.y, x: o.x, data: o }); });
     drawables.push({ kind: 'me', y: player.y, x: player.x });
     drawables.sort((a, b) => a.y - b.y);
 
@@ -2614,7 +3128,7 @@
         ctx.beginPath(); ctx.ellipse(g.x, g.y + 4, g.isBoss ? 34 : 26, 10, 0, 0, Math.PI * 2); ctx.fill();
         drawSprite(imgs.guard, g.x, g.y, g.isBoss ? 96 : 74, g.dir, g.stun > 0 ? 0 : Math.abs(Math.sin(g.walk)) * 4);
         ctx.font = 'bold 15px sans-serif'; ctx.textAlign = 'center';
-        const gState = g.stun > 0 ? `😵 ${Math.ceil(g.stun)}s` : (g.isBoss ? (g.bossType === 'chef' ? '👨‍🍳 BOSS' : (g.bossType === 'jam' ? '🍯 BOSS' : '👑 BOSS')) : (g.awake ? '🚨' : '💤'));
+        const gState = g.stun > 0 ? `😵 ${Math.ceil(g.stun)}s` : (g.isBoss ? (g.bossType === 'chef' ? '👨‍🍳 BOSS' : (g.bossType === 'jam' ? '🍯 BOSS' : (g.bossType === 'galaxy' ? '🌌 BOSS' : (g.bossType === 'nova' ? '💫 BOSS' : '👑 BOSS')))) : (g.awake ? '🚨' : '💤'));
         ctx.fillText(gState, g.x, g.y - (g.isBoss ? 86 : 68));
       } else if (d.kind === 'other') {
         const o = d.data;
@@ -2628,6 +3142,14 @@
         ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'center';
         ctx.fillStyle = '#fde047'; ctx.strokeStyle = 'rgba(0,0,0,0.75)'; ctx.lineWidth = 3;
         ctx.strokeText(o.nick, o.x, o.y - 72 - oz); ctx.fillText(o.nick, o.x, o.y - 72 - oz);
+        if (Number(o.rebirth) > 0) {          // 🔁 환생 배지
+          const nw = ctx.measureText(o.nick).width;
+          ctx.textAlign = 'left'; ctx.font = 'bold 10px sans-serif';
+          ctx.fillStyle = '#e9d5ff';
+          ctx.strokeText(`🔁${o.rebirth}`, o.x + nw / 2 + 4, o.y - 72 - oz);
+          ctx.fillText(`🔁${o.rebirth}`, o.x + nw / 2 + 4, o.y - 72 - oz);
+          ctx.textAlign = 'center';
+        }
         if (o.chatText && Date.now() - (o.chatTs || 0) < 4500) {
           drawSpeechBubble(o.x, o.y - 96 - oz, o.chatText);
         }
@@ -2646,6 +3168,14 @@
         ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'center';
         ctx.fillStyle = '#4ade80'; ctx.strokeStyle = 'rgba(0,0,0,0.75)'; ctx.lineWidth = 3;
         ctx.strokeText(myNick, player.x, player.y - 72 - bob - pz); ctx.fillText(myNick, player.x, player.y - 72 - bob - pz);
+        if (rebirthCount > 0) {               // 🔁 내 환생 배지
+          const nw = ctx.measureText(myNick).width;
+          ctx.textAlign = 'left'; ctx.font = 'bold 10px sans-serif';
+          ctx.fillStyle = '#e9d5ff';
+          ctx.strokeText(`🔁${rebirthCount}`, player.x + nw / 2 + 4, player.y - 72 - bob - pz);
+          ctx.fillText(`🔁${rebirthCount}`, player.x + nw / 2 + 4, player.y - 72 - bob - pz);
+          ctx.textAlign = 'center';
+        }
         if (player.jamSlowTimer > 0) {
           const st = `🍯 잼 끈적! ${Math.ceil(player.jamSlowTimer)}s (속도 Lv.1)`;
           ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'center';
@@ -2666,7 +3196,7 @@
       }
     });
 
-    drawMapWalls('front');
+    if (world === 1) drawMapWalls('front');
 
     // 보스 공격 빨간색 조준선 / 타겟원
     telegraphs.forEach((t) => {
@@ -2921,9 +3451,9 @@
   const DEX_KEY = 'ns_on_dex';
   const DEX_CATALOG = (() => {
     const out = [];
-    ZONES.forEach((z, zi) => {
+    ALL_ZONES.forEach((z, zi) => {
       if (!z.berry) return;
-      zoneItems(z).forEach((it) => out.push({ name: it.name, img: it.img, inc: it.inc, zone: z.name, zoneIdx: zi }));
+      zoneItems(z).forEach((it) => out.push({ name: it.name, img: it.img, inc: it.inc, zone: z.name, zoneIdx: zi, world: z.world || 1 }));
     });
     return out;
   })();
