@@ -756,6 +756,7 @@
     try { arr = JSON.parse(localStorage.getItem(blocksKey()) || '[]'); } catch { arr = []; }
     blocks = (Array.isArray(arr) ? arr : [])
       .filter((b) => b && BLOCK_KINDS[b.kind] && b.gx >= BGX_MIN && b.gy >= 0 && b.gx * BTILE < WORLD_W && b.gy * BTILE < WORLD_H)
+      .filter((b) => !isGateCell(b.gx | 0, b.gy | 0))     // 🚪 출입문 자리에 남아 있던 블럭은 걷어낸다(건축 금지 칸)
       .map((b) => {
         const stack = cellStack(b);
         return { gx: b.gx | 0, gy: b.gy | 0, kind: stack.length ? stack[stack.length - 1] : b.kind, stack };
@@ -783,6 +784,7 @@
     if (!BLOCK_KINDS[kind]) return false;
     if (gx < BGX_MIN || gy < 0 || gx * BTILE >= WORLD_W || gy * BTILE >= WORLD_H) return false;
     if (Math.hypot((gx + 0.5) * BTILE - PORTAL_W1.x, (gy + 0.5) * BTILE - PORTAL_W1.y) < BTILE * 1.7) return false;   // 🌀 포탈 자리는 비워 둔다
+    if (isGateCell(gx, gy)) return false;                                                                            // 🚪 출입문 자리
     const ex = blockAt(gx, gy);
     let stack;
     if (ex) {
@@ -845,8 +847,8 @@
 
   // ── 기본 맵 벽(테두리) ──
   function isBorderCell(gx, gy) { return gx === 0 || gy === 0 || gx === GW - 1 || gy === GH - 1; }
-  // 🚪 왼쪽 담장에 난 자유 건축 구역 출입문 — 포탈이 있는 하얀 땅으로 걸어갈 수 있다
-  const GATE_CELLS = new Set(['0,13']);
+  // 🚪 왼쪽 담장에 난 자유 건축 구역 출입문(2칸) — 포탈이 있는 하얀 땅으로 걸어갈 수 있다
+  const GATE_CELLS = new Set(['0,12', '0,13']);
   function isGateCell(gx, gy) { return GATE_CELLS.has(wkey(gx, gy)); }
   function hasMapWall(gx, gy) { return isBorderCell(gx, gy) && !isGateCell(gx, gy) && !removedWalls.has(wkey(gx, gy)); }
   function removeMapWall(gx, gy, broadcast = true) {
