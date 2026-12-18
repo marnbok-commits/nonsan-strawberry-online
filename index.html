@@ -1846,6 +1846,11 @@
     rebirthModal.classList.add('hidden');
     addFloat(player.x, player.y - 62, '🛠 테스트: 2월드 포탈 앞으로 이동!', '#93c5fd');
   };
+  if (rbWorld2Btn) rbWorld2Btn.onclick = () => {  // 🌌 제작자 전용 — 1월드 ↔ 2월드 바로 이동
+    if (!isAdmin) return;
+    toggleMakerWorld2();
+    rebirthModal.classList.add('hidden');
+  };
 
   function exitDuel() {
     if (!duel.active) return;
