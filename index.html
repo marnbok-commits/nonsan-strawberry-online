@@ -234,6 +234,7 @@
     <div class="joy-pad" id="joyPad" role="group" aria-label="이동 조이스틱"><div class="joy-knob" id="joyKnob"></div></div>
     <div class="right-btns">
       <button class="build-btn" id="flyBtn" style="display:none;">🪽<br>날기</button>
+      <button class="build-btn" id="world2Btn" style="display:none;background:linear-gradient(135deg,#6d28d9,#0ea5e9);">🌌<br>2월드</button>
       <button class="build-btn" id="buildBtn" style="display:none;">🪵<br>블럭</button>
       <button class="bat-btn" id="jumpBtn" style="background:linear-gradient(135deg, #22c55e, #15803d);">🦘<br>점프</button>
       <button class="gun-btn off" id="gunBtn">🔫<br>권총</button>
@@ -354,6 +355,7 @@
     <div class="err" id="rbMsg"></div>
     <button class="icon-btn" id="rbTestBtn" style="display:none;background:linear-gradient(135deg,#0f766e,#134e4a);padding:6px 12px;font-size:11px;">🛠 제작자 테스트 · 환생 조건 돈 채우기</button>
     <button class="icon-btn" id="rbTpBtn" style="display:none;background:linear-gradient(135deg,#1e3a8a,#0f172a);padding:6px 12px;font-size:11px;">🛠 제작자 테스트 · 포탈 앞으로 이동</button>
+    <button class="icon-btn" id="rbWorld2Btn" style="display:none;background:linear-gradient(135deg,#4c1d95,#0e7490);padding:6px 12px;font-size:11px;">🌌 2월드 바로 가기</button>
   </div>
 
   <div class="modal hidden" id="friendModal">
@@ -454,6 +456,7 @@
   const rbMsg = document.getElementById('rbMsg');
   const rbTestBtn = document.getElementById('rbTestBtn');
   const rbTpBtn = document.getElementById('rbTpBtn');
+  const rbWorld2Btn = document.getElementById('rbWorld2Btn');
   const portalBtn = document.getElementById('portalBtn');
 
   let myAnimal = localStorage.getItem('ns_on_animal') || 'bear';
@@ -745,6 +748,7 @@
   let buildMode = false, buildKind = 'wood';
   let isAdmin = localStorage.getItem('ns_builder_admin') === '1';
   const flyBtn = document.getElementById('flyBtn');
+  const world2Btn = document.getElementById('world2Btn');
 
   function bkey(gx, gy) { return gx + ',' + gy; }
   function blockAt(gx, gy) { return blockIndex.get(bkey(gx, gy)) || null; }
@@ -960,6 +964,28 @@
     buildBtn.style.display = isAdmin ? 'flex' : 'none';
     flyBtn.style.display = isAdmin ? 'flex' : 'none';
     if (!isAdmin) { setBuildMode(false); setFlying(false); }
+    updateMakerWorldUI();
+  }
+  // 🌌 제작자 전용 — 포탈까지 걷지 않고 원터치로 1월드 ↔ 2월드 이동
+  function updateMakerWorldUI() {
+    if (world2Btn) {
+      const disp = isAdmin ? 'flex' : 'none';
+      if (world2Btn.style.display !== disp) world2Btn.style.display = disp;
+      const label = world === 2 ? '🌀<br>1월드' : '🌌<br>2월드';
+      if (world2Btn.dataset.label !== label) { world2Btn.innerHTML = label; world2Btn.dataset.label = label; }
+    }
+    if (rbWorld2Btn) {
+      const disp = isAdmin ? 'inline-block' : 'none';
+      if (rbWorld2Btn.style.display !== disp) rbWorld2Btn.style.display = disp;
+      const label = world === 2 ? '🌀 1월드 바로 가기' : '🌌 2월드 바로 가기';
+      if (rbWorld2Btn.textContent !== label) rbWorld2Btn.textContent = label;
+    }
+  }
+  function toggleMakerWorld2() {
+    if (!isAdmin) return;
+    if (duel.active) { addFloat(player.x, player.y - 50, '🌉 결투 중에는 월드를 옮길 수 없어요', '#fde047'); return; }
+    if (world === 2) exitToWorld1(); else tryEnterWorld2();
+    updateMakerWorldUI();
   }
   function setBuildMode(on) {
     buildMode = !!on && isAdmin;
@@ -1379,6 +1405,7 @@
   }
   onTap(buildBtn, () => { if (!isAdmin) return; setBuildMode(!buildMode); });
   onTap(flyBtn, () => { if (!isAdmin) return; setFlying(!player.flying); });
+  onTap(world2Btn, () => { if (!isAdmin) return; toggleMakerWorld2(); });
   onTap(buildCloseBtn, () => setBuildMode(false));
   onTap(buildQuickBtn, () => quickPlace());
   onTap(buildClearBtn, () => {
@@ -1428,6 +1455,8 @@
   function rebirthReq(n) { return 10000000 * Math.pow(2, n === undefined ? rebirthCount : n); }
   function totalInc() { return player.base.reduce((s, b) => s + b.inc, 0) * rebirthMult(); }
   function world2Items(list) { return (Array.isArray(list) ? list : []).filter((it) => it && it.world === 2); }
+  // 🔑 제작자 모드면 환생 횟수와 무관하게 2월드 입장 가능 (일반 플레이어는 환생 ×2)
+  function canEnterWorld2() { return isAdmin || rebirthCount >= PORTAL_NEED; }
   function fmt(n) {
     if (n >= 1e12) return (n / 1e12).toFixed(1) + 'T';
     if (n >= 1e9) return (n / 1e9).toFixed(1) + 'B';
@@ -1477,7 +1506,7 @@
     try { player.base = JSON.parse(localStorage.getItem('ns_on_base') || '[]'); } catch { player.base = []; }
     try { player.bag = JSON.parse(localStorage.getItem('ns_on_bag') || '[]'); } catch { player.bag = []; }
     rebirthCount = Math.max(0, Math.floor(Number(localStorage.getItem('ns_on_rebirth') || '0') || 0));
-    world = (Number(localStorage.getItem('ns_on_world') || '1') === 2 && rebirthCount >= PORTAL_NEED) ? 2 : 1;
+    world = (Number(localStorage.getItem('ns_on_world') || '1') === 2 && canEnterWorld2()) ? 2 : 1;
   }
   loadOnline();
 
@@ -1676,6 +1705,7 @@
     roomBadge.textContent = `${world === 2 ? '🌌2월드' : '🌍1월드'} · ${roomCode === 'public-plaza' ? '🌐광장' : roomCode} · ${1 + sameWorld}명`;
     if (rebirthBtn) rebirthBtn.textContent = `🔁환생 ×${rebirthCount}`;
     updatePortalUI();
+    updateMakerWorldUI();
     if (rebirthModal && !rebirthModal.classList.contains('hidden')) updateRebirthModal();
   }
 
@@ -1715,13 +1745,16 @@
     rbReqEl.textContent = `다음 환생 조건: 💰 ${fmt(req)}원 보유`;
     rbFillEl.style.width = `${pct}%`;
     rbHaveEl.textContent = `현재 보유: 💰 ${fmt(player.money)}원 (${Math.floor(pct)}%)`;
-    rbPortalEl.textContent = rebirthCount >= PORTAL_NEED
-      ? `🌀 2월드 포탈: 열렸어요! (환생 ×${rebirthCount} · 필요 ×${PORTAL_NEED})`
+    rbPortalEl.textContent = canEnterWorld2()
+      ? (isAdmin && rebirthCount < PORTAL_NEED
+          ? '🌀 2월드 포탈: 🔑 제작자 모드 — 환생 없이 바로 입장 가능!'
+          : `🌀 2월드 포탈: 열렸어요! (환생 ×${rebirthCount} · 필요 ×${PORTAL_NEED})`)
       : `🌀 2월드 포탈: 환생 ×${PORTAL_NEED} 필요 (현재 ${rebirthCount}/${PORTAL_NEED})`;
     rbDoBtn.disabled = player.money < req;
     rbDoBtn.style.opacity = player.money < req ? 0.5 : 1;
     rbTestBtn.style.display = isAdmin ? 'inline-block' : 'none';
     rbTpBtn.style.display = isAdmin ? 'inline-block' : 'none';
+    updateMakerWorldUI();
   }
   function doRebirth() {
     const req = rebirthReq();
@@ -1737,7 +1770,7 @@
     player.carrying = null;
     player.spdLv = 1 + rebirthCount;              // 환생 시작 속도 보너스
     player.activeSpdLv = player.spdLv;
-    if (world === 2 && rebirthCount < PORTAL_NEED) world = 1;
+    if (world === 2 && !canEnterWorld2()) world = 1;
     if (world === 2) { player.x = W2_SPAWN.x; player.y = W2_SPAWN.y; }
     else { player.x = 200; player.y = 350; }
     player.z = 0; player.vz = 0;
@@ -1751,7 +1784,7 @@
   }
   function tryEnterWorld2() {
     if (world === 2) return;
-    if (rebirthCount < PORTAL_NEED) {
+    if (!canEnterWorld2()) {
       addFloat(player.x, player.y - 62, `🌀 환생 ×${PORTAL_NEED} 달성 시 입장 가능! (현재 ${rebirthCount}/${PORTAL_NEED})`, '#fde047');
       return;
     }
@@ -1785,8 +1818,10 @@
     if (!near) { portalBtn.style.display = 'none'; return; }
     portalBtn.style.display = 'inline-block';
     if (near === 1) {
-      const open = rebirthCount >= PORTAL_NEED;
-      portalBtn.textContent = open ? '🌀 2월드 입장!' : `🌀 2월드 포탈 (환생 ×${PORTAL_NEED} 필요 · 현재 ${rebirthCount}/${PORTAL_NEED})`;
+      const open = canEnterWorld2();
+      portalBtn.textContent = open
+        ? (isAdmin && rebirthCount < PORTAL_NEED ? '🌀 2월드 입장! (🔑 제작자)' : '🌀 2월드 입장!')
+        : `🌀 2월드 포탈 (환생 ×${PORTAL_NEED} 필요 · 현재 ${rebirthCount}/${PORTAL_NEED})`;
       portalBtn.style.background = open ? 'linear-gradient(135deg,#a855f7,#22d3ee)' : 'linear-gradient(135deg,#475569,#1e293b)';
     } else {
       portalBtn.textContent = '🌀 1월드 귀환';
@@ -2225,7 +2260,7 @@
     portalHintCd = Math.max(0, portalHintCd - dt);
     if (world === 1 && Math.hypot(player.x - PORTAL_W1.x, player.y - PORTAL_W1.y) < 44 && portalHintCd <= 0) {
       portalHintCd = 4.5;
-      if (rebirthCount < PORTAL_NEED) addFloat(player.x, player.y - 62, `🌀 2월드 포탈 — 환생 ×2 달성 시 입장! (현재 ${rebirthCount}/2)`, '#fde047');
+      if (!canEnterWorld2()) addFloat(player.x, player.y - 62, `🌀 2월드 포탈 — 환생 ×2 달성 시 입장! (현재 ${rebirthCount}/2)`, '#fde047');
       else addFloat(player.x, player.y - 62, '🌀 2월드 포탈 — 아래 버튼으로 입장!', '#e9d5ff');
     }
     updateUI();
@@ -3045,8 +3080,8 @@
       drawBaseAt(0, false);
 
       // 🌀 2월드 포탈 — 하얀 자유 건축 구역 가운데 (환생 ×2 개방)
-      drawPortalPad(PORTAL_W1.x, PORTAL_W1.y, rebirthCount >= PORTAL_NEED, '🌀 2월드 포탈',
-        rebirthCount >= PORTAL_NEED ? '밟고 🌀2월드 입장!' : `환생 ×${PORTAL_NEED} 필요 (현재 ${rebirthCount}/${PORTAL_NEED})`);
+      drawPortalPad(PORTAL_W1.x, PORTAL_W1.y, canEnterWorld2(), '🌀 2월드 포탈',
+        canEnterWorld2() ? '밟고 🌀2월드 입장!' : `환생 ×${PORTAL_NEED} 필요 (현재 ${rebirthCount}/${PORTAL_NEED})`);
     } else {
       // 🌌 2월드 — 은하수 기지 · 은하수 상점 · 1월드 귀환 포탈
       drawBaseAt(W2_OX, true);
@@ -3637,6 +3672,15 @@
       } else {
         pushChat('🔑', '코드가 맞지 않아요. /admin aipooh 로 다시 시도하세요.', 'sys');
       }
+      return;
+    }
+    const worldCmd = t.match(/^\/\s*(world2|2월드|월드2)\s*$/i);
+    if (worldCmd) {                      // 🌌 제작자 전용 — 채팅으로 1월드 ↔ 2월드 바로 이동
+      if (!isAdmin) { pushChat('🌀', '제작자 전용 명령어예요. (/admin aipooh)', 'sys'); return; }
+      if (!running) { pushChat('🌀', '방에 입장한 뒤에 사용할 수 있어요.', 'sys'); return; }
+      if (duel.active) { pushChat('🌉', '결투 중에는 월드를 옮길 수 없어요.', 'sys'); return; }
+      toggleMakerWorld2();
+      pushChat('🌀', world === 2 ? '🌌 2월드로 이동! (🔑 제작자)' : '🌍 1월드로 귀환! (🔑 제작자)', 'sys');
       return;
     }
     if (client && client.connected) {
